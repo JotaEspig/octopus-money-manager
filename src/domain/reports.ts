@@ -208,3 +208,73 @@ export function calendarMonth(txs: readonly Transaction[], month: string, weekSt
   })
   return Array.from({ length: total / 7 }, (_, w) => days.slice(w * 7, w * 7 + 7))
 }
+
+export interface WeekSummary {
+  /** Primeiro e último dia DO MÊS dentro da semana (a semana é cortada nas bordas do mês). */
+  start: string
+  end: string
+  incomeCents: number
+  expenseCents: number
+  /** Receitas − despesas. */
+  balanceCents: number
+  count: number
+}
+
+/**
+ * Semanas do mês, como no app do celular: a primeira e a última são cortadas nas
+ * bordas, para que as semanas SOMEM exatamente o total do mês.
+ */
+export function weeklySummary(txs: readonly Transaction[], month: string, weekStart: 0 | 1 = 0): WeekSummary[] {
+  return calendarMonth(txs, month, weekStart).map((week) => {
+    const inMonth = week.filter((d) => d.inMonth)
+    const incomeCents = inMonth.reduce((s, d) => s + d.incomeCents, 0)
+    const expenseCents = inMonth.reduce((s, d) => s + d.expenseCents, 0)
+    return {
+      start: inMonth[0]!.date,
+      end: inMonth[inMonth.length - 1]!.date,
+      incomeCents,
+      expenseCents,
+      balanceCents: incomeCents - expenseCents,
+      count: inMonth.reduce((s, d) => s + d.count, 0),
+    }
+  })
+}
+
+export interface YearMonth {
+  month: string
+  incomeCents: number
+  expenseCents: number
+  balanceCents: number
+  /** Patrimônio líquido no fim do mês; `null` antes do primeiro lançamento. */
+  netWorthCents: number | null
+  count: number
+}
+
+export interface YearSummary {
+  year: number
+  months: YearMonth[]
+  incomeCents: number
+  expenseCents: number
+  balanceCents: number
+}
+
+/** Os 12 meses de um ano, com totais. */
+export function yearSummary(txs: readonly Transaction[], year: number): YearSummary {
+  const december = `${year}-12`
+  const flow = monthlySeries(txs, december, 12)
+  const worth = netWorthSeries(txs, december, 12)
+  const counts = new Map<string, number>()
+  for (const t of txs) if (t.date.startsWith(`${year}-`)) counts.set(monthOf(t.date), (counts.get(monthOf(t.date)) ?? 0) + 1)
+
+  const months = flow.map((p, i) => ({
+    month: p.month,
+    incomeCents: p.incomeCents,
+    expenseCents: p.expenseCents,
+    balanceCents: p.incomeCents - p.expenseCents,
+    netWorthCents: worth[i]?.cents ?? null,
+    count: counts.get(p.month) ?? 0,
+  }))
+  const incomeCents = months.reduce((s, m) => s + m.incomeCents, 0)
+  const expenseCents = months.reduce((s, m) => s + m.expenseCents, 0)
+  return { year, months, incomeCents, expenseCents, balanceCents: incomeCents - expenseCents }
+}

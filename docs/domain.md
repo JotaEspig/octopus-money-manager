@@ -36,6 +36,12 @@ Saldo é sempre **projeção** do ledger (`balances.ts`), nunca campo gravado.
 - Pagamentos abatem da fatura **mais antiga** para a mais nova (FIFO), sem
   depender do mês em que o usuário pagou.
 
+### Situação do vencimento (`dueInfo`)
+
+`overdue` (venceu e continua em aberto), `today`, `soon` (até 3 dias), `upcoming` e
+`none` (nada a pagar). Usa o vencimento da fatura fechada **mais antiga** ainda não
+paga, não o da última. É só apresentação do app; nenhuma regra de saldo depende disso.
+
 ## Parcelas (`installments.ts`)
 
 N despesas mensais que **somam exatamente** o total (resto de centavos vai para

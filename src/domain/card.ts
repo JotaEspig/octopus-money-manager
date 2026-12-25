@@ -1,4 +1,4 @@
-import { addMonths, daysInMonth, formatDate, parseDate } from '@/lib/dates'
+import { addMonths, daysBetween, daysInMonth, formatDate, parseDate } from '@/lib/dates'
 import type { Account, Transaction } from './types'
 
 /**
@@ -66,6 +66,11 @@ export interface CardSummary {
   closedUnpaidCents: number
   /** Despesas − estornos do último fechamento até hoje. */
   inProgressCents: number
+  /**
+   * Vencimento da fatura FECHADA MAIS ANTIGA ainda não paga (pelo abatimento FIFO).
+   * Difere de `dueOn` quando há mais de uma fatura em aberto: a mais velha vence antes.
+   */
+  oldestUnpaidDueOn: string | null
 }
 
 /**
@@ -94,7 +99,34 @@ export function cardSummary(card: Account, transactions: readonly Transaction[],
       payments += t.amountCents
     }
   }
-  return { closedOn, dueOn, closedUnpaidCents: Math.max(0, closedTotal - payments), inProgressCents }
+  const oldestUnpaid = cardStatements(card, transactions).find((st) => st.closesOn <= today && st.paidCents < st.totalCents)
+  return { closedOn, dueOn, closedUnpaidCents: Math.max(0, closedTotal - payments), inProgressCents, oldestUnpaidDueOn: oldestUnpaid?.dueOn ?? null }
+}
+
+/**
+ * Situação do vencimento, para DESTACAR no app (a planilha não destaca).
+ * - `overdue`: venceu e ainda há fatura fechada em aberto;
+ * - `today`: vence hoje;
+ * - `soon`: vence nos próximos `soonDays` dias;
+ * - `upcoming`: há fatura em aberto, mas o vencimento está longe;
+ * - `none`: nada a pagar.
+ */
+export type DueState = 'none' | 'upcoming' | 'soon' | 'today' | 'overdue'
+
+export interface DueInfo {
+  state: DueState
+  /** Dias até o vencimento; negativo = vencida há N dias. */
+  days: number
+  dueOn: string
+}
+
+export function dueInfo(summary: CardSummary, today: string, soonDays = 3): DueInfo {
+  // A fatura MAIS ANTIGA em aberto é a que está mais atrasada.
+  const dueOn = summary.oldestUnpaidDueOn ?? summary.dueOn
+  if (summary.closedUnpaidCents <= 0) return { state: 'none', days: 0, dueOn }
+  const days = daysBetween(today, dueOn)
+  const state: DueState = days < 0 ? 'overdue' : days === 0 ? 'today' : days <= soonDays ? 'soon' : 'upcoming'
+  return { state, days, dueOn }
 }
 
 export interface Statement extends StatementPeriod {

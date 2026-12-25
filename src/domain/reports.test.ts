@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cardStatements, cardSummary, lastClosing } from './card'
+import { cardStatements, cardSummary, dueInfo, lastClosing } from './card'
 import {
   accountOverview,
   calendarMonth,
@@ -8,6 +8,8 @@ import {
   monthSummary,
   monthlySeries,
   netWorthSeries,
+  weeklySummary,
+  yearSummary,
 } from './reports'
 import type { Account, Category, Transaction } from './types'
 
@@ -120,6 +122,81 @@ describe('calendarMonth', () => {
   })
 })
 
+describe('weeklySummary', () => {
+  const weeks = weeklySummary(txs, '2026-12')
+  it('semanas cortadas nas bordas do mês: a primeira começa no dia 1 e a última termina no dia 31', () => {
+    expect(weeks[0]).toMatchObject({ start: '2026-12-01', end: '2026-12-05' }) // dez/2026 começa numa terça: Ter..Sáb
+    expect(weeks[weeks.length - 1]).toMatchObject({ end: '2026-12-31' })
+    expect(weeks.every((w, i) => i === 0 || w.start > weeks[i - 1]!.end)).toBe(true)
+  })
+
+  it('as semanas SOMAM exatamente o total do mês', () => {
+    const month = monthSummary(txs, '2026-12')
+    expect(weeks.reduce((s, w) => s + w.incomeCents, 0)).toBe(month.incomeCents)
+    expect(weeks.reduce((s, w) => s + w.expenseCents, 0)).toBe(month.expenseCents)
+    expect(weeks.reduce((s, w) => s + w.balanceCents, 0)).toBe(month.balanceCents)
+  })
+
+  it('totais de cada semana (receita do dia 5 cai na 1ª; a despesa do dia 10 na 2ª)', () => {
+    expect(weeks[0]).toMatchObject({ incomeCents: 3000_00, expenseCents: 100_00 })
+    expect(weeks[1]).toMatchObject({ start: '2026-12-06', expenseCents: 25_00 + 500_00 }) // dia 10 (25) e dia 11 (500, sem categoria)
+  })
+
+  it('segunda como primeiro dia muda o corte', () => {
+    expect(weeklySummary(txs, '2026-12', 1)[0]).toMatchObject({ start: '2026-12-01', end: '2026-12-06' })
+  })
+})
+
+describe('yearSummary', () => {
+  const y = yearSummary(txs, 2026)
+  it('12 meses de janeiro a dezembro', () => {
+    expect(y.months).toHaveLength(12)
+    expect(y.months[0]?.month).toBe('2026-01')
+    expect(y.months[11]?.month).toBe('2026-12')
+  })
+  it('totais do ano = soma dos meses; dezembro bate com monthSummary', () => {
+    expect(y.incomeCents).toBe(y.months.reduce((s, m) => s + m.incomeCents, 0))
+    expect(y.expenseCents).toBe(80_00 + 625_00) // nov (80) + dez (625)
+    expect(y.balanceCents).toBe(y.incomeCents - y.expenseCents)
+    expect(y.months[11]).toMatchObject({ incomeCents: 3000_00, expenseCents: 625_00, balanceCents: 2375_00, count: 8 })
+  })
+  it('patrimônio no fim de cada mês; null antes do primeiro lançamento; ano sem dado', () => {
+    expect(y.months[0]?.netWorthCents).toBeNull()
+    expect(y.months[10]?.netWorthCents).toBe(-80_00)
+    expect(yearSummary(txs, 2030).months.every((m) => m.incomeCents === 0 && m.count === 0)).toBe(true)
+  })
+})
+
+describe('dueInfo — destaque de vencimento (só no app)', () => {
+  const card = acct('card', 'credit_card', { closingDay: 9, dueDay: 15 })
+  const base = [tx({ kind: 'expense', date: '2026-11-20', accountId: 'card', amountCents: 100_00 })] // fatura que fechou em 9/12, vence 15/12
+  const at = (today: string, extra: Transaction[] = []) => dueInfo(cardSummary(card, [...base, ...extra], today), today)
+
+  it('vencida: passou do vencimento e continua em aberto (dias negativos)', () => {
+    expect(at('2026-12-25')).toMatchObject({ state: 'overdue', days: -10, dueOn: '2026-12-15' })
+  })
+  it('vence hoje, em breve (até 3 dias) e distante', () => {
+    expect(at('2026-12-15')).toMatchObject({ state: 'today', days: 0 })
+    expect(at('2026-12-13')).toMatchObject({ state: 'soon', days: 2 })
+    expect(at('2026-12-10')).toMatchObject({ state: 'upcoming', days: 5 })
+  })
+  it('paga: nada a destacar, mesmo depois do vencimento', () => {
+    const paid = tx({ kind: 'transfer', date: '2026-12-14', accountId: 'bank', toAccountId: 'card', amountCents: 100_00 })
+    expect(at('2026-12-25', [paid]).state).toBe('none')
+  })
+  it('sem fatura fechada (cartão novo) não destaca', () => {
+    expect(dueInfo(cardSummary(card, [], '2026-12-25'), '2026-12-25').state).toBe('none')
+  })
+  it('com duas faturas em aberto vale o vencimento da MAIS ANTIGA (a mais atrasada)', () => {
+    const two = [
+      tx({ kind: 'expense', date: '2026-10-20', accountId: 'card', amountCents: 80_00 }), // fatura que vence em 15/11
+      tx({ kind: 'expense', date: '2026-11-20', accountId: 'card', amountCents: 100_00 }), // vence em 15/12
+    ]
+    const info = dueInfo(cardSummary(card, two, '2026-12-20'), '2026-12-20')
+    expect(info).toMatchObject({ state: 'overdue', dueOn: '2026-11-15', days: -35 })
+  })
+})
+
 describe('accountOverview', () => {
   const accounts = [acct('bank', 'account'), acct('card', 'credit_card', { closingDay: 9, dueDay: 15 }), acct('old', 'account')]
   it('separa ativos e dívidas; arquivadas ficam de fora; asOf exclui o futuro', () => {
@@ -158,6 +235,7 @@ describe('cardSummary', () => {
       dueOn: '2026-12-15',
       closedUnpaidCents: 250_00,
       inProgressCents: 100_00,
+      oldestUnpaidDueOn: '2026-12-15',
     })
   })
 

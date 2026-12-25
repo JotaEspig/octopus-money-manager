@@ -65,3 +65,10 @@ export function weekdayOf(iso: string): number {
   const { year, month, day } = parseDate(iso)
   return new Date(Date.UTC(year, month - 1, day)).getUTCDay()
 }
+
+/** Dias de `from` até `to` (positivo se `to` é depois). Em UTC: não sofre com horário de verão. */
+export function daysBetween(from: string, to: string): number {
+  const a = parseDate(from)
+  const b = parseDate(to)
+  return Math.round((Date.UTC(b.year, b.month - 1, b.day) - Date.UTC(a.year, a.month - 1, a.day)) / 86_400_000)
+}

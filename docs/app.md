@@ -100,6 +100,30 @@ Gráficos em SVG puro (`components/charts.tsx`), sem biblioteca; nas pontas do
 eixo o rótulo se alinha para dentro (centralizado seria cortado). O tema segue o
 do sistema (claro/escuro).
 
+## Quatro visões em Lançamentos
+
+**Lista** (tabela por dia), **Calendário**, **Semanal** e **Anual**; a busca (`/`) olha
+todos os meses.
+
+- **Semanal:** semanas do mês cortadas nas bordas (a 1ª começa no dia 1, a última termina
+  no fim do mês), de modo que **as semanas somam exatamente o mês**. Clicar numa semana
+  lista os lançamentos dela. `weeklySummary` em `src/domain/reports.ts`.
+- **Anual:** os 12 meses com receitas, despesas, resultado, taxa de poupança e patrimônio
+  no fim do mês, mais o total do ano e o gráfico. Clicar num mês abre a lista dele.
+  `yearSummary`; a navegação passa a ser por ano.
+
+## Destaque de vencimento da fatura (só no app)
+
+Quando a fatura fechada está em aberto, o app destaca: **vencida** (vermelho, "Vencida
+há N dias"), **vence hoje** (vermelho) e **vence em até 3 dias** (âmbar). Aparece numa
+faixa no topo de qualquer tela (com botão **Pagar**), num contador em *Contas* na
+barra lateral e na borda do cartão em Lançamentos e Contas. **A planilha não destaca
+nada**: é decisão deliberada.
+
+`dueInfo` (`src/domain/card.ts`) usa o vencimento da fatura fechada **mais antiga ainda
+não paga** (pelo abatimento FIFO): com duas faturas em aberto, vale a mais atrasada.
+Quando não há nada a pagar (ou o cartão é novo), não destaca, mesmo depois do vencimento.
+
 ## Calendário
 
 Grade do mês em semanas completas (domingo primeiro), com a receita e a despesa de
@@ -164,6 +188,6 @@ tabela usa `<tr role="button">`, não botões de lista.
 
 ## Fora do escopo por ora
 
-Visões semanal e anual; orçamento (ver `docs/ideas.md`); editar o **tipo** de uma
+Orçamento (ver `docs/ideas.md`); editar o **tipo** de uma
 categoria existente; excluir (só arquivar) contas e categorias; uso fora do
 computador (celular/hospedagem).

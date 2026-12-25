@@ -162,3 +162,24 @@ export function Segmented<T extends string>({
     </div>
   )
 }
+
+/** ‹ 2026 › — o título volta para o ano atual. */
+export function YearNav({ year, currentYear, onChange }: { year: number; currentYear: number; onChange: (year: number) => void }) {
+  return (
+    <div className="inline-flex items-center gap-1 rounded-xl border border-border bg-surface-raised p-1">
+      <button aria-label="Ano anterior" className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-surface-sunken hover:text-ink" onClick={() => onChange(year - 1)}>
+        <ChevronLeft size={18} />
+      </button>
+      <button
+        className="min-w-44 rounded-lg px-2 py-1 text-sm font-semibold transition-colors hover:bg-surface-sunken"
+        title={year === currentYear ? undefined : 'Voltar para o ano atual'}
+        onClick={() => onChange(currentYear)}
+      >
+        {year}
+      </button>
+      <button aria-label="Próximo ano" className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-surface-sunken hover:text-ink" onClick={() => onChange(year + 1)}>
+        <ChevronRight size={18} />
+      </button>
+    </div>
+  )
+}

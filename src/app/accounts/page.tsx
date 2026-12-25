@@ -3,7 +3,9 @@
 import { CreditCard, Pencil, Plus } from 'lucide-react'
 import { useMemo } from 'react'
 import { useApp } from '@/components/data-provider'
+import { dueLabel, dueTone } from '@/components/due'
 import { Money, Panel, StatCard, cx } from '@/components/ui'
+import { dueInfo } from '@/domain/card'
 import { cardSummary } from '@/domain/card'
 import { accountOverview, type AccountRow } from '@/domain/reports'
 import { dateBR } from '@/lib/format'
@@ -149,13 +151,21 @@ function CardLine({ accountId, onPay }: { accountId: string; onPay: () => void }
   const card = accountById.get(accountId)
   if (!data || !card) return null
   const s = cardSummary(card, data.transactions, data.today)
+  const due = dueInfo(s, data.today)
+  const highlight = due.state === 'overdue' || due.state === 'today' || due.state === 'soon'
   return (
-    <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-surface-sunken px-3.5 py-2.5 text-xs">
+    <div className={cx('mt-3 flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-xs', highlight ? dueTone(due.state) : 'border-transparent bg-surface-sunken')}>
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-ink-muted">
         <dt>Fatura fechada</dt>
         <dd>
           <Money cents={s.closedUnpaidCents} tone={s.closedUnpaidCents > 0 ? 'expense' : 'neutral'} className="font-semibold" />
-          {s.closedUnpaidCents > 0 ? <span> · vence {dateBR(s.dueOn)}</span> : null}
+          {s.closedUnpaidCents > 0 ? (
+            <span>
+              {' '}
+              · vencimento {dateBR(due.dueOn)}
+              {highlight ? <strong className={cx('ml-1.5', due.state === 'soon' ? 'text-warning' : 'text-negative')}>{dueLabel(due)}</strong> : null}
+            </span>
+          ) : null}
         </dd>
         <dt>Em andamento</dt>
         <dd>

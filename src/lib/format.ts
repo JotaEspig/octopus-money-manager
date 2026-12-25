@@ -39,3 +39,10 @@ export function dayMonth(iso: string): string {
 export function toInputMoney(cents: number): string {
   return (cents / 100).toFixed(2).replace('.', ',')
 }
+
+/** `2026-12` → `Dezembro` (só o nome do mês). */
+export function monthName(month: string): string {
+  const m = Number(month.slice(5, 7))
+  const name = MONTHS_LONG[m - 1] ?? ''
+  return `${name.charAt(0).toUpperCase()}${name.slice(1)}`
+}

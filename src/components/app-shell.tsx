@@ -6,6 +6,8 @@ import { usePathname } from 'next/navigation'
 import { useEffect, type ReactNode } from 'react'
 import { useApp } from './data-provider'
 import { AccountDialog, CategoryDialog } from './catalog-dialogs'
+import { DueAlerts } from './due-alerts'
+import { needsAttention, useCardDues } from './due'
 import { PayCardDialog } from './pay-card-dialog'
 import { RecurrenceDialog } from './recurrence-dialog'
 import { TransactionForm } from './transaction-form'
@@ -46,6 +48,7 @@ function useShortcuts(enabled: boolean, open: () => void) {
 export function AppShell({ children }: { children: ReactNode }) {
   const { data, error, loading, reload, dialog, setDialog } = useApp()
   const pathname = usePathname()
+  const attention = useCardDues().filter(needsAttention).length
   useShortcuts(Boolean(data) && dialog === null, () => setDialog({ type: 'new' }))
 
   const loaded = data ? new Date(data.loadedAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : null
@@ -82,6 +85,11 @@ export function AppShell({ children }: { children: ReactNode }) {
               >
                 <Icon size={18} className={active ? 'text-accent' : ''} />
                 {label}
+                {href === '/accounts' && attention > 0 ? (
+                  <span aria-label={`${attention} fatura(s) pedem atenção`} className="ml-auto flex size-5 items-center justify-center rounded-full bg-negative text-[11px] font-bold text-surface">
+                    {attention}
+                  </span>
+                ) : null}
               </Link>
             )
           })}
@@ -126,7 +134,10 @@ export function AppShell({ children }: { children: ReactNode }) {
               </button>
             </div>
           ) : (
-            children
+            <>
+              <DueAlerts />
+              {children}
+            </>
           )}
         </div>
       </main>

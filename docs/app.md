@@ -1,5 +1,32 @@
 # O app (`src/app/`, `src/components/`, `src/server/`)
 
+## Estrutura: menu principal e três áreas
+
+O app une dois módulos, cada um com a **sua** planilha no Drive da pessoa:
+
+| Área | Rota | Planilha | Doc |
+|---|---|---|---|
+| Visão geral | `/visao-geral` | lê as duas, só leitura | `docs/overview.md` |
+| Finanças | `/financas/*` | Money Manager | este arquivo |
+| Investimentos | `/investimentos/*` | Carteira | `docs/investments/app.md` |
+
+- `/` é o **menu principal** (`src/app/page.tsx`): sem login mostra o login;
+  logo depois do login, se falta alguma planilha, mostra a **configuração das
+  duas** (criar ou escolher no Picker, uma por módulo). Dá para continuar com
+  uma só ("configurar depois" vale até fechar a aba); a área sem planilha pede
+  a dela quando abrir.
+- Dentro de cada área, o topo do menu lateral (`AreaHeader`, em
+  `src/components/side-shell.tsx`) tem **Menu principal** (voltar) e o nome da
+  área — é como se sabe onde se está.
+- Sessão: `spreadsheets: { finance?, investments? }` (`src/lib/modules.ts`).
+  `/api/spreadsheet` recebe `module`; `withSheets` é finanças e
+  `investmentsSheets()` é investimentos (`src/server/request.ts`). Sem planilha
+  do módulo → 409 com `needs: 'spreadsheet'` e `module`.
+- As rotas antigas de finanças (`/stats`, `/accounts`, `/categories`, `/more`)
+  redirecionam para `/financas/...` (`next.config.ts`).
+
+## Finanças
+
 Interface no estilo do Money Manager (Realbyte), **feita para uso no computador**,
 que lê e grava na planilha. A planilha continua sendo a fonte de verdade: o que se edita
 lá aparece no app ao atualizar, e o que se grava no app vai para a planilha.
@@ -83,11 +110,11 @@ formulário e na rota: o que a interface recusa, a rota também recusa.
 
 | Tela | O que faz |
 |---|---|
-| Lançamentos (`/`) | Mês, 4 cartões de resumo (receitas, despesas, resultado, patrimônio), visões **Lista**, **Calendário**, **Semanal** e **Anual**, **filtro por conta** (vira extrato), busca em todos os meses; ao lado, maiores despesas do mês e faturas dos cartões com **Pagar** |
-| Estatísticas (`/stats`) | Despesas/receitas por categoria (rosca + subcategorias), receitas × despesas em 12 meses, patrimônio em 24 meses |
-| Contas (`/accounts`) | Ativos, dívidas, patrimônio, saldos por tipo; nos cartões, fatura fechada, em andamento e **Pagar**; **Nova conta**, lápis para editar e a lista de arquivadas |
-| Categorias (`/categories`) | Árvore de despesas e de receitas com a contagem de lançamentos; criar, subcategoria, editar, mover, arquivar |
-| Mais (`/more`) | **Importar backup**, linhas com problema, recorrências (clique para editar/encerrar), atalhos |
+| Lançamentos (`/financas`) | Mês, 4 cartões de resumo (receitas, despesas, resultado, patrimônio), visões **Lista**, **Calendário**, **Semanal** e **Anual**, **filtro por conta** (vira extrato), busca em todos os meses; ao lado, maiores despesas do mês e faturas dos cartões com **Pagar** |
+| Estatísticas (`/financas/stats`) | Despesas/receitas por categoria (rosca + subcategorias), receitas × despesas em 12 meses, patrimônio em 24 meses |
+| Contas (`/financas/accounts`) | Ativos, dívidas, patrimônio, saldos por tipo; nos cartões, fatura fechada, em andamento e **Pagar**; **Nova conta**, lápis para editar e a lista de arquivadas |
+| Categorias (`/financas/categories`) | Árvore de despesas e de receitas com a contagem de lançamentos; criar, subcategoria, editar, mover, arquivar |
+| Mais (`/financas/more`) | **Importar backup**, linhas com problema, recorrências (clique para editar/encerrar), atalhos |
 
 A barra lateral tem o botão **Novo lançamento**, os atalhos de navegação,
 **Abrir planilha** e **Atualizar** (ignora o cache).
@@ -197,7 +224,7 @@ SQLite que não é do Money Manager.
 npm run dev                                   # 127.0.0.1:3000
 npm run ui:snapshot -- saida.png /            # Firefox headless, 1440×900
 npm run ui:snapshot -- saida.png / --click "Novo lançamento"
-npm run ui:snapshot -- saida.png /stats --dark
+npm run ui:snapshot -- saida.png /financas/stats --dark
 npm run ui:snapshot -- saida.png / --select "Filtrar por conta=Itaú"
 ```
 

@@ -16,7 +16,7 @@ import { ExchangeValidationError } from '@/exchange/validate'
 export function errorResponse(error: unknown): NextResponse {
   // `needs` diz à interface qual tela mostrar no lugar do conteúdo.
   if (error instanceof AuthRequiredError) return NextResponse.json({ error: error.message, needs: 'login' }, { status: 401 })
-  if (error instanceof NoSpreadsheetError) return NextResponse.json({ error: error.message, needs: 'spreadsheet' }, { status: 409 })
+  if (error instanceof NoSpreadsheetError) return NextResponse.json({ error: error.message, needs: 'spreadsheet', module: error.module }, { status: 409 })
   if (error instanceof ExchangeValidationError) {
     return NextResponse.json({ error: error.message, problems: error.problems }, { status: 422 })
   }

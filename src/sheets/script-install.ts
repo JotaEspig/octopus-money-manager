@@ -15,9 +15,30 @@ import type { SheetsContext } from './client'
  * - `script_hash` guarda o hash do `Code.gs` enviado: se o arquivo mudou no app,
  *   reenvia — o script da planilha deixa de ficar para trás em silêncio.
  * - O gatilho DIÁRIO não pode ser criado por API: a pessoa autoriza uma vez pelo
- *   menu da planilha ("Money Manager → Instalar gatilho diário"). O `onEdit` é
- *   gatilho simples e funciona assim que o código chega.
+ *   menu da planilha ("Money Manager → Instalar gatilho diário", ou "Carteira →
+ *   Ativar atualização diária" nos investimentos). O `onEdit` é gatilho simples
+ *   e funciona assim que o código chega.
+ *
+ * Serve às DUAS planilhas: cada módulo descreve o seu script num `ScriptTarget`
+ * (título, arquivo e como ler/gravar a aba `Config`, que difere entre elas).
  */
+
+export interface ScriptTarget {
+  /** Nome do projeto no Apps Script. */
+  title: string
+  /** Caminho do `Code.gs`, relativo à raiz do repositório. */
+  path: readonly string[]
+  readConfig(ctx: SheetsContext, key: string): Promise<string | null>
+  writeConfig(ctx: SheetsContext, key: string, value: string, description: string): Promise<void>
+}
+
+/** O script da planilha de finanças (`apps-script/Code.gs`). */
+export const FINANCE_SCRIPT: ScriptTarget = {
+  title: 'Money Manager',
+  path: ['apps-script', 'Code.gs'],
+  readConfig,
+  writeConfig,
+}
 
 export const SCRIPT_ID_KEY = 'script_id'
 export const SCRIPT_HASH_KEY = 'script_hash'
@@ -30,8 +51,8 @@ const MANIFEST = {
   runtimeVersion: 'V8',
 }
 
-export function scriptSource(root = process.cwd()): string {
-  return readFileSync(/*turbopackIgnore: true*/ join(root, 'apps-script', 'Code.gs'), 'utf8')
+export function scriptSource(target: ScriptTarget = FINANCE_SCRIPT, root = process.cwd()): string {
+  return readFileSync(/*turbopackIgnore: true*/ join(root, ...target.path), 'utf8')
 }
 
 export function scriptHash(source: string): string {
@@ -56,9 +77,14 @@ function apiError(error: unknown): Error {
   return error instanceof Error ? error : new Error(String(error))
 }
 
-export async function ensureScript(ctx: SheetsContext, options: { force?: boolean } = {}): Promise<ScriptReport> {
+export async function ensureScript(
+  ctx: SheetsContext,
+  options: { force?: boolean } = {},
+  target: ScriptTarget = FINANCE_SCRIPT,
+): Promise<ScriptReport> {
+  const { readConfig, writeConfig } = target
   const script = google.script({ version: 'v1', auth: ctx.auth })
-  const source = scriptSource()
+  const source = scriptSource(target)
   const hash = scriptHash(source)
   const files = [
     { name: 'appsscript', type: 'JSON', source: JSON.stringify(MANIFEST, null, 2) },
@@ -80,7 +106,7 @@ export async function ensureScript(ctx: SheetsContext, options: { force?: boolea
 
   try {
     if (!scriptId) {
-      const res = await script.projects.create({ requestBody: { title: 'Money Manager', parentId: ctx.spreadsheetId } })
+      const res = await script.projects.create({ requestBody: { title: target.title, parentId: ctx.spreadsheetId } })
       scriptId = res.data.scriptId ?? null
       if (!scriptId) throw new Error('A Apps Script API não devolveu o ID do projeto criado.')
       await writeConfig(ctx, SCRIPT_ID_KEY, scriptId, 'Apps Script vinculado (instalado pelo app)')

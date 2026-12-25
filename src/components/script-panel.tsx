@@ -1,7 +1,7 @@
 'use client'
 
 import { ExternalLink } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { ApiError, api } from '@/lib/client-api'
 import { Banner, Panel } from './ui'
 
@@ -16,17 +16,39 @@ const MESSAGE: Record<ScriptReport['status'], string> = {
   current: 'O script da planilha já está na versão do app.',
 }
 
-/** Instala/atualiza o Apps Script vinculado à planilha (o app envia o `Code.gs`). */
-export function ScriptPanel() {
+const FINANCE_DESCRIPTION = (
+  <>
+    O script roda dentro da planilha: preenche o ID das linhas digitadas à mão e gera as recorrências todo dia, mesmo com o app fechado. Para o gatilho
+    diário, abra a planilha e use <strong className="font-medium text-ink">Money Manager → Instalar gatilho diário</strong> uma vez.
+  </>
+)
+
+/**
+ * Instala/atualiza o Apps Script vinculado à planilha (o app envia o `Code.gs`).
+ * Por padrão é o de finanças; investimentos passa a própria rota e o texto.
+ */
+export function ScriptPanel({
+  endpoint = '/api/spreadsheet/script',
+  description = FINANCE_DESCRIPTION,
+  confirmMessage,
+  warning,
+}: {
+  endpoint?: string
+  description?: ReactNode
+  /** Pergunta antes de instalar (ex.: há um script colado à mão que precisa sair antes). */
+  confirmMessage?: string
+  warning?: ReactNode
+}) {
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<ScriptReport | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const run = async () => {
+    if (confirmMessage && !window.confirm(confirmMessage)) return
     setBusy(true)
     setError(null)
     try {
-      setResult(await api<ScriptReport>('/api/spreadsheet/script', { method: 'POST' }))
+      setResult(await api<ScriptReport>(endpoint, { method: 'POST' }))
     } catch (e) {
       setError(e instanceof ApiError ? e.message : String(e))
     } finally {
@@ -36,11 +58,9 @@ export function ScriptPanel() {
 
   return (
     <Panel title="Automação (Apps Script)">
-      <p className="mb-4 text-sm text-ink-muted">
-        O script roda dentro da planilha: preenche o ID das linhas digitadas à mão e gera as recorrências todo dia, mesmo com o app fechado. Para o gatilho
-        diário, abra a planilha e use <strong className="font-medium text-ink">Money Manager → Instalar gatilho diário</strong> uma vez.
-      </p>
+      <p className="mb-4 text-sm text-ink-muted">{description}</p>
       <div className="flex flex-col gap-3">
+        {warning ? <Banner>{warning}</Banner> : null}
         <button
           onClick={() => void run()}
           disabled={busy}

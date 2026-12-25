@@ -22,7 +22,7 @@ export const CATEGORY_COLORS = [
 ]
 const colorOf = (i: number) => CATEGORY_COLORS[i % CATEGORY_COLORS.length]
 
-export function Donut({ slices, size = 180 }: { slices: { label: string; cents: number }[]; size?: number }) {
+export function Donut({ slices, size = 180, centerLabel = 'Total' }: { slices: { label: string; cents: number }[]; size?: number; centerLabel?: string }) {
   const total = slices.reduce((s, x) => s + x.cents, 0)
   const r = size / 2 - 14
   const c = 2 * Math.PI * r
@@ -54,7 +54,7 @@ export function Donut({ slices, size = 180 }: { slices: { label: string; cents: 
           })
         : null}
       <text x="50%" y="48%" textAnchor="middle" className="fill-ink-muted text-[11px]">
-        Total
+        {centerLabel}
       </text>
       <text x="50%" y="58%" textAnchor="middle" className="tabular fill-ink text-[14px] font-semibold">
         {formatBRL(total)}
@@ -139,6 +139,85 @@ export function LineChart({ points }: { points: { month: string; cents: number |
       <text x={W - pad.r} y={y(last.cents) - 9} textAnchor="end" className="tabular fill-ink text-[12px] font-semibold">
         {formatBRL(last.cents)}
       </text>
+    </svg>
+  )
+}
+
+export interface Series {
+  label: string
+  color: string
+  points: (number | null)[]
+  /** Linha principal: mais grossa e com o valor final escrito. */
+  emphasis?: boolean
+}
+
+/**
+ * Várias séries mensais no mesmo eixo (ex.: patrimônio total, finanças,
+ * carteira). Mês sem valor (`null`) interrompe a linha — não se liga um ponto
+ * conhecido a outro por cima de um buraco.
+ */
+export function MultiLineChart({ months, series, width = 1100, height = 260 }: { months: string[]; series: Series[]; width?: number; height?: number }) {
+  // A proporção do viewBox decide o tamanho do texto: largo, para painéis de largura inteira.
+  const W = width
+  const H = height
+  const pad = { l: 8, r: 8, t: 22, b: 26 }
+  const known = series.flatMap((s) => s.points.filter((v): v is number => v !== null))
+  if (known.length < 2) return <p className="py-6 text-center text-sm text-ink-muted">Ainda não há histórico suficiente.</p>
+  const min = Math.min(0, ...known)
+  const max = Math.max(1, ...known)
+  const span = max - min || 1
+  const x = (i: number) => pad.l + ((W - pad.l - pad.r) * i) / Math.max(months.length - 1, 1)
+  const y = (v: number) => pad.t + (H - pad.t - pad.b) * (1 - (v - min) / span)
+
+  const segments = (points: (number | null)[]) => {
+    const out: string[] = []
+    let current = ''
+    points.forEach((v, i) => {
+      if (v === null) {
+        if (current) out.push(current)
+        current = ''
+        return
+      }
+      current += `${current ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)} `
+    })
+    if (current) out.push(current)
+    return out
+  }
+
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={`Evolução: ${series.map((s) => s.label).join(', ')}`}>
+      <line x1={pad.l} x2={W - pad.r} y1={y(0)} y2={y(0)} stroke="var(--color-border)" strokeDasharray="3 4" />
+      {series.map((s) =>
+        segments(s.points).map((d, i) => (
+          <path key={`${s.label}-${i}`} d={d} fill="none" stroke={s.color} strokeWidth={s.emphasis ? 2.5 : 1.75} strokeLinejoin="round" strokeLinecap="round" />
+        )),
+      )}
+      {series.map((s) =>
+        s.points.map((v, i) =>
+          v === null ? null : (
+            <circle key={`${s.label}-p${i}`} cx={x(i)} cy={y(v)} r={i === months.length - 1 ? 3.5 : s.emphasis ? 2 : 1.5} fill={s.color}>
+              <title>{`${monthShort(months[i]!)} — ${s.label}: ${formatBRL(v)}`}</title>
+            </circle>
+          ),
+        ),
+      )}
+      {months.map((m, i) =>
+        i % Math.ceil(months.length / 8) === 0 || i === months.length - 1 ? (
+          <text key={m} x={x(i)} y={H - 8} textAnchor={i === 0 ? 'start' : i === months.length - 1 ? 'end' : 'middle'} className="fill-ink-muted text-[11px]">
+            {monthShort(m)}
+          </text>
+        ) : null,
+      )}
+      {series
+        .filter((s) => s.emphasis)
+        .map((s) => {
+          const last = s.points[s.points.length - 1]
+          return last === null || last === undefined ? null : (
+            <text key={`${s.label}-v`} x={W - pad.r} y={y(last) - 9} textAnchor="end" className="tabular fill-ink text-[12px] font-semibold">
+              {formatBRL(last)}
+            </text>
+          )
+        })}
     </svg>
   )
 }

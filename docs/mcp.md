@@ -66,10 +66,14 @@ informados e valida o resultado inteiro com o schema do app.
 ## Instalar no Claude Code
 
 ```bash
-npm run auth:login -- <ID da planilha>     # uma vez
+npm run auth:login -- --financas <ID> --investimentos <ID>     # uma vez
 claude mcp add -s user money-manager -- \
   "$PWD/node_modules/.bin/tsx" --tsconfig "$PWD/tsconfig.json" "$PWD/mcp/server.ts"
+./install.sh     # o MCP da carteira (`carteira`), o agente e as skills de investimento
 ```
+
+O servidor da carteira é `mcp/investments.ts` (`npm run mcp:investments`),
+somente leitura — ver `docs/investments/mcp.md`.
 
 ## Testar sem cliente MCP
 

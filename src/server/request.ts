@@ -2,8 +2,9 @@ import { createHash } from 'node:crypto'
 import { cookies } from 'next/headers'
 import { loadEnv } from '@/lib/env'
 import { AuthRequiredError, NoSpreadsheetError } from '@/lib/errors'
+import { MODULE_LABELS, type Module } from '@/lib/modules'
 import { authFromRefreshToken, type OAuth2Client } from '@/sheets/auth'
-import { createContext } from '@/sheets/client'
+import { createContext, type SheetsContext } from '@/sheets/client'
 import { SESSION_COOKIE, SESSION_MAX_AGE, openSession, sealSession, type Session } from './session'
 import { runInScope } from './store'
 
@@ -56,9 +57,21 @@ export function authFor(session: Session): OAuth2Client {
   return client
 }
 
-/** Roda `fn` com o contexto da planilha escolhida pelo usuário da requisição. */
+/** Contexto da planilha de um módulo para quem está na sessão. */
+export function sheetsFor(session: Session, module: Module): SheetsContext {
+  const id = session.spreadsheets[module]
+  if (!id) throw new NoSpreadsheetError(`Escolha ou crie a planilha de ${MODULE_LABELS[module]}.`, module)
+  return createContext(authFor(session), id)
+}
+
+/** Roda `fn` com o contexto da planilha de FINANÇAS do usuário da requisição (cache em `store.ts`). */
 export async function withSheets<T>(fn: () => Promise<T>): Promise<T> {
   const session = await requireSession()
-  if (!session.spreadsheetId) throw new NoSpreadsheetError('Escolha ou crie a planilha que o app vai usar.')
-  return runInScope({ ctx: createContext(authFor(session), session.spreadsheetId), cacheKey: `${session.email}:${session.spreadsheetId}` }, fn)
+  const ctx = sheetsFor(session, 'finance')
+  return runInScope({ ctx, cacheKey: `${session.email}:${ctx.spreadsheetId}` }, fn)
+}
+
+/** Contexto da planilha de INVESTIMENTOS do usuário da requisição. */
+export async function investmentsSheets(): Promise<SheetsContext> {
+  return sheetsFor(await requireSession(), 'investments')
 }

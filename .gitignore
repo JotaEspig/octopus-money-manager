@@ -1,0 +1,23 @@
+# dependências e build
+node_modules/
+.next/
+out/
+dist/
+*.tsbuildinfo
+next-env.d.ts
+
+# segredos — NUNCA versionar
+.env
+.env.local
+.env*.local
+secrets/
+*.service-account.json
+
+# ferramentas
+coverage/
+.DS_Store
+*.log
+
+# dado financeiro pessoal — nunca versionar
+backups/
+*.mmbak

@@ -1,7 +1,7 @@
 'use client'
 
 import { ChevronLeft, ChevronRight, TriangleAlert, X } from 'lucide-react'
-import { useEffect, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { addMonths } from '@/lib/dates'
 import { formatBRL } from '@/lib/money'
 import { monthTitle } from '@/lib/format'
@@ -13,17 +13,18 @@ export function MonthNav({ month, current, onChange }: { month: string; current:
   const step = (n: number) => onChange(addMonths(`${month}-01`, n).slice(0, 7))
   return (
     <div className="inline-flex items-center gap-1 rounded-xl border border-border bg-surface-raised p-1">
-      <button aria-label="Mês anterior" className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-surface-sunken hover:text-ink" onClick={() => step(-1)}>
+      <button type="button" aria-label="Mês anterior" className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-surface-sunken hover:text-ink" onClick={() => step(-1)}>
         <ChevronLeft size={18} />
       </button>
       <button
+        type="button"
         className="min-w-44 rounded-lg px-2 py-1 text-sm font-semibold transition-colors hover:bg-surface-sunken"
         title={month === current ? undefined : 'Voltar para o mês atual'}
         onClick={() => onChange(current)}
       >
         {monthTitle(month)}
       </button>
-      <button aria-label="Próximo mês" className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-surface-sunken hover:text-ink" onClick={() => step(1)}>
+      <button type="button" aria-label="Próximo mês" className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-surface-sunken hover:text-ink" onClick={() => step(1)}>
         <ChevronRight size={18} />
       </button>
     </div>
@@ -100,6 +101,30 @@ export function Field({ label, error, children, className }: { label: string; er
   )
 }
 
+/**
+ * Erros por campo de um formulário que SOMEM quando a pessoa mexe no campo.
+ *
+ * Ponha `onChange={clearOnChange}` no `<form>` e `name="<campo>"` em cada
+ * controle: o evento de mudança sobe até o form e apaga o erro daquele campo
+ * (e dos campos de `related`, para regras que envolvem dois campos — ex.: mudar
+ * a origem resolve "origem e destino são a mesma conta" no destino).
+ * `related` deve ser uma constante fora do componente.
+ */
+export function useFieldErrors(related: Readonly<Record<string, readonly string[]>> = NO_RELATED) {
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const clearOnChange = useCallback(
+    (e: FormEvent<HTMLFormElement>) => {
+      const name = (e.target as { name?: unknown }).name
+      if (typeof name !== 'string' || !name) return
+      const keys = [name, ...(related[name] ?? [])]
+      setErrors((prev) => (keys.some((k) => k in prev) ? Object.fromEntries(Object.entries(prev).filter(([k]) => !keys.includes(k))) : prev))
+    },
+    [related],
+  )
+  return { errors, setErrors, clearOnChange }
+}
+const NO_RELATED: Readonly<Record<string, readonly string[]>> = {}
+
 export const inputClass =
   'w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none transition-colors hover:border-ink-muted/50 focus:border-accent focus:ring-2 focus:ring-accent/20'
 
@@ -145,6 +170,7 @@ export function Segmented<T extends string>({
         return (
           <button
             key={o.value}
+            type="button"
             role="tab"
             aria-selected={active}
             onClick={() => onChange(o.value)}
@@ -167,17 +193,18 @@ export function Segmented<T extends string>({
 export function YearNav({ year, currentYear, onChange }: { year: number; currentYear: number; onChange: (year: number) => void }) {
   return (
     <div className="inline-flex items-center gap-1 rounded-xl border border-border bg-surface-raised p-1">
-      <button aria-label="Ano anterior" className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-surface-sunken hover:text-ink" onClick={() => onChange(year - 1)}>
+      <button type="button" aria-label="Ano anterior" className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-surface-sunken hover:text-ink" onClick={() => onChange(year - 1)}>
         <ChevronLeft size={18} />
       </button>
       <button
+        type="button"
         className="min-w-44 rounded-lg px-2 py-1 text-sm font-semibold transition-colors hover:bg-surface-sunken"
         title={year === currentYear ? undefined : 'Voltar para o ano atual'}
         onClick={() => onChange(currentYear)}
       >
         {year}
       </button>
-      <button aria-label="Próximo ano" className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-surface-sunken hover:text-ink" onClick={() => onChange(year + 1)}>
+      <button type="button" aria-label="Próximo ano" className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-surface-sunken hover:text-ink" onClick={() => onChange(year + 1)}>
         <ChevronRight size={18} />
       </button>
     </div>

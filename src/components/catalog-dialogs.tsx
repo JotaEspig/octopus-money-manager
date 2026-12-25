@@ -6,7 +6,7 @@ import { parseMoneyInput } from '@/lib/money'
 import { accountInputSchema, categoryInputSchema, fieldErrors } from '@/lib/schemas'
 import { ACCOUNT_KIND_LABEL } from '@/sheets/schema'
 import { useApp } from './data-provider'
-import { Banner, Field, Sheet, cx, inputClass } from './ui'
+import { Banner, Field, Sheet, cx, inputClass, useFieldErrors } from './ui'
 
 type AccountKind = keyof typeof ACCOUNT_KIND_LABEL
 
@@ -27,7 +27,7 @@ export function AccountDialog({ accountId }: { accountId?: string }) {
   const [linkedId, setLinkedId] = useState(account?.linkedAccountId ?? '')
   const [initial, setInitial] = useState('')
   const [archived, setArchived] = useState(accountId ? archivedIds.has(accountId) : false)
-  const [errors, setErrors] = useState<Record<string, string>>({})
+  const { errors, setErrors, clearOnChange } = useFieldErrors()
   const [failure, setFailure] = useState<ApiError | null>(null)
   const [saving, setSaving] = useState(false)
 
@@ -74,9 +74,9 @@ export function AccountDialog({ accountId }: { accountId?: string }) {
 
   return (
     <Sheet title={account ? 'Editar conta' : 'Nova conta'} onClose={() => setDialog(null)}>
-      <form onSubmit={submit} className="flex flex-col gap-4 p-5">
+      <form onSubmit={submit} onChange={clearOnChange} className="flex flex-col gap-4 p-5">
         <Field label="Nome" error={errors.name}>
-          <input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoFocus />
+          <input name="name" className={inputClass} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoFocus />
         </Field>
 
         {renaming && usage > 0 ? (
@@ -86,7 +86,7 @@ export function AccountDialog({ accountId }: { accountId?: string }) {
         ) : null}
 
         <Field label="Tipo" error={errors.kind}>
-          <select className={inputClass} value={kind} onChange={(e) => setKind(e.target.value as AccountKind)}>
+          <select name="kind" className={inputClass} value={kind} onChange={(e) => setKind(e.target.value as AccountKind)}>
             {(Object.keys(ACCOUNT_KIND_LABEL) as AccountKind[]).map((k) => (
               <option key={k} value={k}>
                 {ACCOUNT_KIND_LABEL[k]}
@@ -98,17 +98,17 @@ export function AccountDialog({ accountId }: { accountId?: string }) {
         {kind === 'credit_card' ? (
           <div className="grid grid-cols-2 gap-3">
             <Field label="Fecha no dia" error={errors.closingDay}>
-              <input className={cx(inputClass, 'tabular')} inputMode="numeric" placeholder="1 a 31" value={closingDay} onChange={(e) => setClosingDay(e.target.value)} />
+              <input className={cx(inputClass, 'tabular')} inputMode="numeric" placeholder="1 a 31" value={closingDay} name="closingDay" onChange={(e) => setClosingDay(e.target.value)} />
             </Field>
             <Field label="Vence no dia" error={errors.dueDay}>
-              <input className={cx(inputClass, 'tabular')} inputMode="numeric" placeholder="1 a 31" value={dueDay} onChange={(e) => setDueDay(e.target.value)} />
+              <input className={cx(inputClass, 'tabular')} inputMode="numeric" placeholder="1 a 31" value={dueDay} name="dueDay" onChange={(e) => setDueDay(e.target.value)} />
             </Field>
           </div>
         ) : null}
 
         {kind === 'debit_card' ? (
           <Field label="Debita da conta" error={errors.linkedAccountId}>
-            <select className={inputClass} value={linkedId} onChange={(e) => setLinkedId(e.target.value)}>
+            <select name="linkedAccountId" className={inputClass} value={linkedId} onChange={(e) => setLinkedId(e.target.value)}>
               <option value="">Escolha…</option>
               {linkable.map((a) => (
                 <option key={a.id} value={a.id}>
@@ -121,12 +121,12 @@ export function AccountDialog({ accountId }: { accountId?: string }) {
 
         {!account ? (
           <Field label="Saldo inicial (opcional)" error={errors.initialBalance}>
-            <input className={cx(inputClass, 'tabular text-right')} inputMode="decimal" placeholder="0,00" value={initial} onChange={(e) => setInitial(e.target.value)} />
+            <input className={cx(inputClass, 'tabular text-right')} inputMode="decimal" placeholder="0,00" value={initial} name="initialBalance" onChange={(e) => setInitial(e.target.value)} />
             <span className="text-xs text-ink-muted">Entra como um ajuste de saldo (não conta como receita).</span>
           </Field>
         ) : (
           <label className="flex items-start gap-2 text-sm">
-            <input type="checkbox" className="mt-1" checked={archived} onChange={(e) => setArchived(e.target.checked)} />
+            <input type="checkbox" name="archived" className="mt-1" checked={archived} onChange={(e) => setArchived(e.target.checked)} />
             <span>
               Arquivada
               <span className="block text-xs text-ink-muted">Some das listas de escolha e dos saldos; os lançamentos dela continuam valendo.</span>
@@ -153,7 +153,7 @@ export function CategoryDialog({ categoryId, parentId, kind: initialKind }: { ca
   const [type, setType] = useState<'income' | 'expense'>(category?.type ?? parentOfNew?.type ?? initialKind ?? 'expense')
   const [parent, setParent] = useState(category?.parentId ?? parentId ?? '')
   const [archived, setArchived] = useState(categoryId ? (data?.archivedCategoryIds ?? []).includes(categoryId) : false)
-  const [errors, setErrors] = useState<Record<string, string>>({})
+  const { errors, setErrors, clearOnChange } = useFieldErrors()
   const [failure, setFailure] = useState<ApiError | null>(null)
   const [saving, setSaving] = useState(false)
 
@@ -189,9 +189,9 @@ export function CategoryDialog({ categoryId, parentId, kind: initialKind }: { ca
 
   return (
     <Sheet title={category ? 'Editar categoria' : parentOfNew ? `Nova subcategoria de ${parentOfNew.name}` : 'Nova categoria'} onClose={() => setDialog(null)}>
-      <form onSubmit={submit} className="flex flex-col gap-4 p-5">
+      <form onSubmit={submit} onChange={clearOnChange} className="flex flex-col gap-4 p-5">
         <Field label="Nome" error={errors.name}>
-          <input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} maxLength={60} autoFocus />
+          <input name="name" className={inputClass} value={name} onChange={(e) => setName(e.target.value)} maxLength={60} autoFocus />
         </Field>
 
         {changing && usage > 0 ? (
@@ -203,6 +203,7 @@ export function CategoryDialog({ categoryId, parentId, kind: initialKind }: { ca
         <div className="grid grid-cols-2 gap-3">
           <Field label="Tipo" error={errors.type}>
             <select
+              name="type"
               className={inputClass}
               value={type}
               disabled={Boolean(category) || Boolean(parentOfNew)}
@@ -216,7 +217,7 @@ export function CategoryDialog({ categoryId, parentId, kind: initialKind }: { ca
             </select>
           </Field>
           <Field label="Categoria principal" error={errors.parentId}>
-            <select className={inputClass} value={parent} disabled={hasChildren} onChange={(e) => setParent(e.target.value)}>
+            <select name="parentId" className={inputClass} value={parent} disabled={hasChildren} onChange={(e) => setParent(e.target.value)}>
               <option value="">Nenhuma (é principal)</option>
               {tops.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -230,7 +231,7 @@ export function CategoryDialog({ categoryId, parentId, kind: initialKind }: { ca
 
         {category ? (
           <label className="flex items-start gap-2 text-sm">
-            <input type="checkbox" className="mt-1" checked={archived} onChange={(e) => setArchived(e.target.checked)} />
+            <input type="checkbox" name="archived" className="mt-1" checked={archived} onChange={(e) => setArchived(e.target.checked)} />
             <span>
               Arquivada
               <span className="block text-xs text-ink-muted">Some da lista de escolha ao lançar; os lançamentos antigos continuam com ela.</span>

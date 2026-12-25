@@ -8,11 +8,19 @@ import { toInputMoney } from '@/lib/format'
 import { formatBRL, parseMoneyInput, splitCents } from '@/lib/money'
 import { createTransactionSchema, fieldErrors, updateTransactionSchema } from '@/lib/schemas'
 import { useApp } from './data-provider'
-import { Banner, Field, Segmented, Sheet, cx, inputClass } from './ui'
+import { Banner, Field, Segmented, Sheet, cx, inputClass, useFieldErrors } from './ui'
 
 type Kind = 'expense' | 'income' | 'transfer' | 'adjustment'
 
 const LAST_ACCOUNT_KEY = 'money.lastAccountId'
+
+/** Regras de dois campos: mexer num resolve o erro do outro. */
+const RELATED = {
+  accountId: ['toAccountId'],
+  toAccountId: ['accountId'],
+  installments: ['repeatMonthly'],
+  repeatMonthly: ['installments'],
+} as const
 
 function rememberAccount(id: string) {
   try {
@@ -61,7 +69,7 @@ export function TransactionForm({ edit, initialKind, initialAccountId }: { edit?
   const [repeat, setRepeat] = useState(false)
   const [more, setMore] = useState(Boolean(edit?.excludeFromReports || edit?.tags.length))
 
-  const [errors, setErrors] = useState<Record<string, string>>({})
+  const { errors, setErrors, clearOnChange } = useFieldErrors(RELATED)
   const [failure, setFailure] = useState<ApiError | null>(null)
   const [saving, setSaving] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -150,7 +158,7 @@ export function TransactionForm({ edit, initialKind, initialAccountId }: { edit?
 
   return (
     <Sheet title={title} onClose={() => setDialog(null)}>
-      <form onSubmit={submit} className="flex flex-col gap-4 p-5">
+      <form onSubmit={submit} onChange={clearOnChange} className="flex flex-col gap-4 p-5">
         {isEdit ? null : (
           <Segmented<Kind>
             value={kind}
@@ -172,10 +180,11 @@ export function TransactionForm({ edit, initialKind, initialAccountId }: { edit?
 
         <div className="grid grid-cols-2 gap-3">
           <Field label="Data" error={errors.date}>
-            <input type="date" className={inputClass} value={date} onChange={(e) => setDate(e.target.value)} required />
+            <input type="date" name="date" className={inputClass} value={date} onChange={(e) => setDate(e.target.value)} required />
           </Field>
           <Field label={amountLabel} error={errors.amount}>
             <input
+              name="amount"
               className={cx(inputClass, 'tabular text-right')}
               inputMode="decimal"
               placeholder="0,00"
@@ -194,7 +203,7 @@ export function TransactionForm({ edit, initialKind, initialAccountId }: { edit?
 
         <div className="grid grid-cols-2 gap-3">
         <Field label={kind === 'transfer' ? 'De' : 'Conta'} error={errors.accountId}>
-          <select className={inputClass} value={accountId} onChange={(e) => setAccountId(e.target.value)}>
+          <select name="accountId" className={inputClass} value={accountId} onChange={(e) => setAccountId(e.target.value)}>
             {accountChoices.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.name.trim()}
@@ -205,7 +214,7 @@ export function TransactionForm({ edit, initialKind, initialAccountId }: { edit?
 
         {kind === 'transfer' ? (
           <Field label="Para" error={errors.toAccountId}>
-            <select className={inputClass} value={toAccountId} onChange={(e) => setToAccountId(e.target.value)}>
+            <select name="toAccountId" className={inputClass} value={toAccountId} onChange={(e) => setToAccountId(e.target.value)}>
               <option value="">Escolha…</option>
               {accountChoices
                 .filter((a) => a.id !== accountId)
@@ -220,7 +229,7 @@ export function TransactionForm({ edit, initialKind, initialAccountId }: { edit?
 
         {kind === 'income' || kind === 'expense' ? (
           <Field label="Categoria" error={errors.categoryId}>
-            <select className={inputClass} value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+            <select name="categoryId" className={inputClass} value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
               <option value="">Sem categoria</option>
               {categories.map(({ top, children }) =>
                 children.length === 0 ? (
@@ -244,18 +253,18 @@ export function TransactionForm({ edit, initialKind, initialAccountId }: { edit?
         </div>
 
         <Field label="Descrição" error={errors.description}>
-          <input className={inputClass} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={200} />
+          <input name="description" className={inputClass} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={200} />
         </Field>
 
         {more ? (
           <div className="flex flex-col gap-4 rounded-xl bg-surface-sunken p-3">
             <Field label="Tags (separadas por vírgula)" error={errors.tags}>
-              <input className={inputClass} value={tagsText} onChange={(e) => setTagsText(e.target.value)} />
+              <input name="tags" className={inputClass} value={tagsText} onChange={(e) => setTagsText(e.target.value)} />
             </Field>
 
             {!isEdit && kind === 'expense' ? (
               <Field label="Parcelas" error={errors.installments}>
-                <select className={inputClass} value={installments} onChange={(e) => setInstallments(e.target.value)} disabled={repeat}>
+                <select name="installments" className={inputClass} value={installments} onChange={(e) => setInstallments(e.target.value)} disabled={repeat}>
                   {Array.from({ length: 24 }, (_, i) => i + 1).map((k) => (
                     <option key={k} value={k}>
                       {k === 1 ? 'À vista' : `${k}x`}
@@ -267,13 +276,13 @@ export function TransactionForm({ edit, initialKind, initialAccountId }: { edit?
 
             {!isEdit && (kind === 'income' || kind === 'expense' || kind === 'transfer') ? (
               <label className="flex items-center gap-2 text-sm">
-                <input type="checkbox" checked={repeat} disabled={n > 1} onChange={(e) => setRepeat(e.target.checked)} />
+                <input type="checkbox" name="repeatMonthly" checked={repeat} disabled={n > 1} onChange={(e) => setRepeat(e.target.checked)} />
                 <Repeat size={14} className="text-ink-muted" /> Repetir todo mês
               </label>
             ) : null}
 
             <label className="flex items-start gap-2 text-sm">
-              <input type="checkbox" className="mt-1" checked={exclude} onChange={(e) => setExclude(e.target.checked)} />
+              <input type="checkbox" name="excludeFromReports" className="mt-1" checked={exclude} onChange={(e) => setExclude(e.target.checked)} />
               <span>
                 Fora dos relatórios
                 <span className="block text-xs text-ink-muted">Altera o saldo, mas não entra em receitas, despesas nem gráficos (resgates, reembolsos).</span>

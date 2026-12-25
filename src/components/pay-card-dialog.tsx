@@ -7,7 +7,7 @@ import { dateBR, toInputMoney } from '@/lib/format'
 import { formatBRL, parseMoneyInput } from '@/lib/money'
 import { fieldErrors, payCardSchema } from '@/lib/schemas'
 import { useApp } from './data-provider'
-import { Banner, Field, Money, Sheet, cx, inputClass } from './ui'
+import { Banner, Field, Money, Sheet, cx, inputClass, useFieldErrors } from './ui'
 
 /** Pagar a fatura = transferência da conta escolhida para o cartão. */
 export function PayCardDialog({ cardId }: { cardId: string }) {
@@ -24,7 +24,7 @@ export function PayCardDialog({ cardId }: { cardId: string }) {
   const [fromId, setFromId] = useState(() => (sources.find((a) => a.kind === 'account') ?? sources[0])?.id ?? '')
   const [amountText, setAmountText] = useState(summary && summary.closedUnpaidCents > 0 ? toInputMoney(summary.closedUnpaidCents) : '')
   const [date, setDate] = useState(today)
-  const [errors, setErrors] = useState<Record<string, string>>({})
+  const { errors, setErrors, clearOnChange } = useFieldErrors()
   const [failure, setFailure] = useState<ApiError | null>(null)
   const [saving, setSaving] = useState(false)
 
@@ -58,7 +58,7 @@ export function PayCardDialog({ cardId }: { cardId: string }) {
 
   return (
     <Sheet title={`Pagar fatura — ${card.name.trim()}`} onClose={() => setDialog(null)}>
-      <form onSubmit={submit} className="flex flex-col gap-4 p-5">
+      <form onSubmit={submit} onChange={clearOnChange} className="flex flex-col gap-4 p-5">
         <dl className="grid grid-cols-2 gap-3 rounded-xl bg-surface-sunken p-3 text-sm">
           <div>
             <dt className="text-xs text-ink-muted">Fatura fechada a pagar</dt>
@@ -77,7 +77,7 @@ export function PayCardDialog({ cardId }: { cardId: string }) {
         </dl>
 
         <Field label="Pagar com a conta" error={errors.fromAccountId}>
-          <select className={inputClass} value={fromId} onChange={(e) => setFromId(e.target.value)}>
+          <select name="fromAccountId" className={inputClass} value={fromId} onChange={(e) => setFromId(e.target.value)}>
             {sources.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.name.trim()}
@@ -89,6 +89,7 @@ export function PayCardDialog({ cardId }: { cardId: string }) {
         <div className="grid grid-cols-2 gap-3">
           <Field label="Valor" error={errors.amount}>
             <input
+              name="amount"
               className={cx(inputClass, 'tabular text-right')}
               inputMode="decimal"
               placeholder="0,00"
@@ -98,7 +99,7 @@ export function PayCardDialog({ cardId }: { cardId: string }) {
             />
           </Field>
           <Field label="Data do pagamento" error={errors.date}>
-            <input type="date" className={inputClass} value={date} onChange={(e) => setDate(e.target.value)} required />
+            <input type="date" name="date" className={inputClass} value={date} onChange={(e) => setDate(e.target.value)} required />
           </Field>
         </div>
 

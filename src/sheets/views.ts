@@ -445,7 +445,7 @@ export function buildCategoryView(): ViewSpec {
  * O bloco reflete `src/domain/card.ts`; o resumo usa uma regra equivalente mais
  * simples (ver `docs/sheets.md`), também conferida por `verify:sheet`.
  */
-export function buildStatementsView(selectedCard: string | null): ViewSpec {
+export function buildStatementsView(selectedCard: string | null, rows: number = FAT.rows): ViewSpec {
   const v = baseView(SHEET.statements, { red: 0.6, green: 0.2, blue: 0.5 })
   const g = v.grid
   const k = FAT.col
@@ -459,6 +459,8 @@ export function buildStatementsView(selectedCard: string | null): ViewSpec {
   v.inputs.push(rect(1, 2))
   v.labels.push(rect(1, 1))
   v.validations.push({ rect: rect(1, 2), sourceRange: ref(SHEET.statements, listRange) })
+  g.set(1, 4, `Mostra as ${rows} faturas mais recentes. As mais antigas saem da tela; os lançamentos continuam na base.`)
+  v.muted.push(rect(1, 4))
 
   // ---- bloco do cartão escolhido (colunas A..I) --------------------------------
   const at = (off: number, row: number) => addr(row, 1 + off)
@@ -467,7 +469,7 @@ export function buildStatementsView(selectedCard: string | null): ViewSpec {
   const closing = abs(1, 2)
   const due = abs(3, 2)
   const payments = abs(1, 3)
-  const last = FAT.lastRow
+  const last = FAT.firstRow + rows - 1
 
   g.set(2, 1, 'Fecha dia').set(2, 2, `=IFERROR(INDEX(${ac('closingDay')};MATCH(${name};${ac('name')};0));"")`)
   g.set(2, 3, 'Vence dia').set(2, 4, `=IFERROR(INDEX(${ac('dueDay')};MATCH(${name};${ac('name')};0));"")`)
@@ -492,11 +494,26 @@ export function buildStatementsView(selectedCard: string | null): ViewSpec {
 
   ;['Fatura', 'Fecha em', 'Vence em', 'Total', 'Pago', 'Em aberto', 'Situação', 'aux: fecha. anterior', 'aux: a pagar acum.'].forEach((h, i) => g.set(FAT.headerRow, 1 + i, h))
 
+  // Semente do abatimento: o que as faturas ANTERIORES à janela somam (despesas − estornos antes do fechamento
+  // anterior à 1ª linha). Os pagamentos abatem das mais antigas primeiro, então elas consomem pagamento antes da janela.
+  // Mesma regra do resumo (soma líquida); só difere do FIFO exato se existir fatura inteira de estorno.
+  const seed = abs(8, 4)
+  const firstClose = abs(k.prevClose, FAT.firstRow)
+  g.set(3, 9, 'aux: antes da janela')
+  g.set(
+    4,
+    9,
+    `=IF(${abs(0, FAT.firstRow)}="";0;IF(${abs(0, FAT.firstRow)}>${stmtMonth(abs(3, 3))};` +
+      `ROUND(MAX(0;${sumTx({ kind: KIND_LABEL.expense, account: name, before: firstClose })}-${sumTx({ kind: KIND_LABEL.income, account: name, before: firstClose })});2);0))`,
+  )
+
   for (let r = FAT.firstRow; r <= last; r++) {
     const m = at(k.month, r)
     const prev = r === FAT.firstRow ? '' : at(k.month, r - 1)
+    // JANELA: as `rows` faturas mais recentes. Se houver mais que isso, a primeira linha sobe para
+    // (última fatura − rows + 1) e as mais antigas saem da TELA (nada se perde: a fatura é só um resumo).
     g.set(r, 1 + k.month, r === FAT.firstRow
-      ? `=IF(${abs(3, 3)}="";"";${stmtMonth(abs(3, 3))})`
+      ? `=IF(${abs(3, 3)}="";"";MAX(${stmtMonth(abs(3, 3))};EDATE(${lastMonth};-${rows - 1})))`
       : `=IF(${prev}="";"";IF(EDATE(${prev};1)>${lastMonth};"";EDATE(${prev};1)))`)
     const day = (d: string, cfg: string) => `DATE(YEAR(${d});MONTH(${d});MIN(${cfg};DAY(EOMONTH(${d};0))))`
     g.set(r, 1 + k.closes, `=IF(${m}="";"";${day(m, closing)})`)
@@ -506,7 +523,8 @@ export function buildStatementsView(selectedCard: string | null): ViewSpec {
     const range = { account: name, from: at(k.prevClose, r), before: at(k.closes, r) }
     g.set(r, 1 + k.total, `=IF(${m}="";"";ROUND(${sumTx({ kind: KIND_LABEL.expense, ...range })}-${sumTx({ kind: KIND_LABEL.income, ...range })};2))`)
     const total = at(k.total, r)
-    const before = `N(${at(k.cumulative, r - 1)})`
+    // O que vem antes da primeira linha é a SEMENTE (faturas que saíram da janela), não o cabeçalho.
+    const before = r === FAT.firstRow ? `N(${seed})` : `N(${at(k.cumulative, r - 1)})`
     g.set(r, 1 + k.cumulative, `=IF(${m}="";"";ROUND(${before}+MAX(${total};0);2))`)
     const free = `ROUND(MAX(0;${payments}-${before});2)`
     // Pagamento abate da fatura mais antiga; o que sobra no fim fica de crédito na última.
@@ -560,6 +578,7 @@ export function buildStatementsView(selectedCard: string | null): ViewSpec {
     { rect: rect(4, 4, 4, 4), format: 'dateOrBlank' },
     { rect: rect(4, 6, 4, 6), format: 'dateOrBlank' },
     { rect: rect(4, 8, 4, 8), format: 'dateOrBlank' },
+    { rect: rect(4, 9, 4, 9), format: 'brl' },
     { rect: rect(FAT.firstRow, 1 + k.month, last, 1 + k.month), format: 'month' },
     { rect: rect(FAT.firstRow, 1 + k.closes, last, 1 + k.due), format: 'date' },
     { rect: rect(FAT.firstRow, 1 + k.total, last, 1 + k.open), format: 'brl' },
@@ -571,7 +590,7 @@ export function buildStatementsView(selectedCard: string | null): ViewSpec {
   )
   v.headers.push(rect(FAT.headerRow, 1, FAT.headerRow, 1 + k.cumulative), rect(S.headerRow, sc(0), S.headerRow, sc(S.col.inProgress)))
   v.labels.push(rect(2, 1), rect(2, 3), rect(3, 1), rect(3, 3), rect(3, 5), rect(3, 7), rect(S.headerRow - 1, sc(0)))
-  v.muted.push(rect(4, 1, 4, 8), rect(FAT.headerRow, 1 + k.prevClose, last, 1 + k.cumulative))
+  v.muted.push(rect(3, 9), rect(4, 1, 4, 9), rect(FAT.headerRow, 1 + k.prevClose, last, 1 + k.cumulative))
   v.widths = [150, 150, 110, 110, 120, 110, 100, 130, 130, 24, 24, 250, 80, 80, 130, 110, 160, 170]
   v.frozenRows = FAT.headerRow
   return v
@@ -692,6 +711,6 @@ export interface ViewSelections {
 }
 
 /** Todas as views, na ordem em que o instalador as escreve (Painel por último: depende das outras). */
-export function buildViews(selections: ViewSelections): ViewSpec[] {
-  return [buildFlowView(), buildBalancesView(), buildCategoryView(), buildStatementsView(selections.card), buildDashboardView(selections.month)]
+export function buildViews(selections: ViewSelections, options: { statementRows?: number } = {}): ViewSpec[] {
+  return [buildFlowView(), buildBalancesView(), buildCategoryView(), buildStatementsView(selections.card, options.statementRows), buildDashboardView(selections.month)]
 }

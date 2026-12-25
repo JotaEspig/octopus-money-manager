@@ -154,6 +154,35 @@ describe('layout', () => {
   })
 })
 
+describe('Faturas: janela das faturas mais recentes', () => {
+  const at = (rows: ReturnType<typeof buildViews>[number], r: number, c: number) => String(rows.grid.toRows()[r - 1]?.[c - 1])
+  const faturas = (n?: number) => buildViews({ month: null, card: null }, n ? { statementRows: n } : {}).find((x) => x.title === 'Faturas')!
+
+  it('a 1ª linha é o MAIS RECENTE entre a primeira fatura e (última − 59 meses)', () => {
+    const first = at(faturas(), FAT.firstRow, 1)
+    expect(first).toMatch(/^=IF\(\$D\$3="";"";MAX\(/)
+    expect(first).toContain('EDATE($H$3;-59)')
+  })
+
+  it('o tamanho da janela é parametrizável (6 → EDATE(…;-5)) e limita o número de linhas', () => {
+    const v = faturas(6)
+    expect(at(v, FAT.firstRow, 1)).toContain('EDATE($H$3;-5)')
+    expect(at(v, FAT.firstRow + 5, 1)).toMatch(/^=IF\(/) // 6ª linha tem fórmula
+    expect(at(v, FAT.firstRow + 6, 1)).toBe('') // 7ª não existe
+  })
+
+  it('a SEMENTE guarda o que veio antes da janela e alimenta o abatimento da 1ª linha', () => {
+    const v = faturas()
+    expect(at(v, 4, 9)).toContain('MAX(0;') // despesas − estornos antes do fechamento anterior à 1ª linha, nunca negativo
+    expect(at(v, FAT.firstRow, 1 + FAT.col.cumulative)).toContain('N($I$4)') // 1ª linha soma a semente
+    expect(at(v, FAT.firstRow + 1, 1 + FAT.col.cumulative)).toContain(`N(I${FAT.firstRow})`) // as demais, a linha de cima
+  })
+
+  it('avisa na tela que só as mais recentes aparecem (e que nada se perde)', () => {
+    expect(at(faturas(), 1, 4)).toMatch(/60 faturas mais recentes.*continuam na base/)
+  })
+})
+
 describe('Faturas com seletor de cartão', () => {
   const faturas = () => view('Faturas')
   const S = FAT.summary

@@ -28,7 +28,7 @@ const FORMATS: Record<ViewFormat, { type: string; pattern: string }> = {
 
 const INPUT_BG = { red: 1, green: 0.96, blue: 0.78 }
 
-export async function installViews(ctx: SheetsContext): Promise<string[]> {
+export async function installViews(ctx: SheetsContext, options: { statementRows?: number } = {}): Promise<string[]> {
   const lines: string[] = []
   const data = await readAll(ctx)
   const activeCards = data.accounts.filter((a) => a.kind === 'credit_card' && !data.archivedAccountIds.has(a.id)).map((a) => a.name)
@@ -40,7 +40,7 @@ export async function installViews(ctx: SheetsContext): Promise<string[]> {
     (a) => a.kind === 'credit_card' && !data.archivedAccountIds.has(a.id) && data.transactions.some((t) => t.accountId === a.id),
   )?.name
   const selections = await readSelections(ctx, meta, activeCards, usedCard ?? null)
-  const views = buildViews(selections)
+  const views = buildViews(selections, options)
 
   // --- 1. cria o que falta ---------------------------------------------------
   const have = new Set((meta.sheets ?? []).map(titleOf))

@@ -132,8 +132,24 @@ app) — marque **Arquivada** em `Contas` para tirá-lo.
 
 ### Limitações conhecidas
 
-- O resumo comporta 8 cartões e o bloco 60 faturas (5 anos); `Saldos`, 60
-  contas. Passando disso a lista é cortada.
+- O resumo comporta 8 cartões e `Saldos`, 60 contas; passando disso a lista é cortada.
+
+### Faturas: janela das 60 mais recentes
+
+A fatura **não guarda nada**: é fórmula sobre `Lançamentos`. Por isso, quando um
+cartão passa de 60 faturas, as **mais antigas saem da TELA** e as novas entram; os
+lançamentos continuam na base (e o app calcula tudo a partir deles, sem limite).
+
+- A 1ª linha é o **mais recente** entre o mês da primeira fatura e (última fatura − 59 meses).
+- As faturas que saíram da janela ainda consumiram pagamento (ele abate das mais
+  antigas primeiro). Uma célula auxiliar, a **semente** (`I4`), guarda o que elas
+  somam e entra no abatimento da 1ª linha — sem ela, "Pago" e "Em aberto" da janela
+  ficariam errados.
+- A semente usa a soma líquida (despesas − estornos), como o resumo: só difere do
+  FIFO exato se existir uma fatura inteira de estorno.
+- Provado na planilha real forçando janelas de 6 e de 3 faturas (cartões com 16 e 7):
+  totais, pagamentos e situações iguais ao domínio. `buildViews`/`installViews`/
+  `verifyViews` aceitam `{ statementRows }` para repetir esse teste.
 - `Fluxo mensal` mostra uma janela móvel de 24 meses.
 - Conta **arquivada com saldo** some de `Saldos` mas continua no patrimônio por
   lançamentos; a célula "Diferença vs. lançamentos" (deve ser 0) denuncia isso.

@@ -70,7 +70,7 @@ async function writeInput(ctx: SheetsContext, range: string, value: unknown): Pr
   )
 }
 
-export async function verifyViews(ctx: SheetsContext, data: SheetData): Promise<ViewCheck[]> {
+export async function verifyViews(ctx: SheetsContext, data: SheetData, options: { statementRows?: number } = {}): Promise<ViewCheck[]> {
   const out: ViewCheck[] = []
   const add = (label: string, ok: boolean, detail?: string) => out.push({ label, ok, ...(detail ? { detail } : {}) })
   const today = localDate(Date.now())
@@ -209,12 +209,18 @@ export async function verifyViews(ctx: SheetsContext, data: SheetData): Promise<
     const STATUS = { paid: 'Paga', partial: 'Parcial', open: 'Aberta' } as const
     try {
       for (const card of cards) {
-        const expected = cardStatements(card, txs).filter((s) => s.totalCents !== 0)
+        const all = cardStatements(card, txs)
+        // A tela mostra só as `windowRows` faturas mais recentes; as mais antigas saem da janela (os dados continuam na base).
+        const windowRows = options.statementRows ?? FAT.rows
+        const lastId = all[all.length - 1]?.id
+        const windowStart = lastId ? addMonths(`${lastId}-01`, -(windowRows - 1)).slice(0, 7) : ''
+        const expected = all.filter((s) => s.totalCents !== 0 && s.id >= windowStart)
         if (expected.length === 0) continue // cartão sem uso: nada a comparar
         await writeInput(ctx, selector, card.name)
-        const rows = await readValues(ctx, ref(SHEET.statements, `A1:I${FAT.lastRow}`))
+        const lastRow = FAT.firstRow + windowRows - 1
+        const rows = await readValues(ctx, ref(SHEET.statements, `A1:I${lastRow}`))
         const byId = new Map(
-          rows.slice(FAT.firstRow - 1, FAT.lastRow).map((r) => {
+          rows.slice(FAT.firstRow - 1, lastRow).map((r) => {
             const id = parseSheetDate(r[FAT.col.month])?.slice(0, 7) ?? ''
             return [id, { id, closes: parseSheetDate(r[FAT.col.closes]), due: parseSheetDate(r[FAT.col.due]), total: cents(r[FAT.col.total]), paid: cents(r[FAT.col.paid]), status: r[FAT.col.status] }] as const
           }),

@@ -1,0 +1,17 @@
+import { NextResponse, type NextRequest } from 'next/server'
+import { errorResponse } from '@/lib/api'
+import { payCardSchema } from '@/lib/schemas'
+import { payCard } from '@/server/commands'
+
+export const runtime = 'nodejs'
+export const dynamic = 'force-dynamic'
+
+/** Paga a fatura: uma transferência da conta escolhida para o cartão (o botão "Pay" do app do celular). */
+export async function POST(request: NextRequest) {
+  try {
+    const input = payCardSchema.parse(await request.json())
+    return NextResponse.json(await payCard(input), { status: 201 })
+  } catch (error) {
+    return errorResponse(error)
+  }
+}

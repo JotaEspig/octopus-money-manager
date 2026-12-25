@@ -30,6 +30,9 @@ interface AppContext {
   /** Mês em foco nas telas (`AAAA-MM`). */
   month: string
   setMonth: (month: string) => void
+  /** Conta em foco na tela de lançamentos (`null` = todas). Sobrevive à troca de aba. */
+  accountFilter: string | null
+  setAccountFilter: (accountId: string | null) => void
   reload: (fresh?: boolean) => Promise<void>
   create: (input: CreateTransactionInput) => Promise<void>
   update: (id: string, input: UpdateTransactionInput) => Promise<void>
@@ -60,6 +63,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<ApiError | null>(null)
   const [loading, setLoading] = useState(true)
   const [chosenMonth, setMonth] = useState<string | null>(null)
+  const [chosenAccount, setAccountFilter] = useState<string | null>(null)
   const [dialog, setDialog] = useState<DialogState>(null)
 
   const reload = useCallback(async (fresh = false) => {
@@ -168,6 +172,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
     loading,
     month: chosenMonth ?? data?.today.slice(0, 7) ?? '',
     setMonth,
+    // Conta que sumiu da planilha deixa de filtrar, em vez de mostrar lista vazia.
+    accountFilter: chosenAccount && accountById.has(chosenAccount) ? chosenAccount : null,
+    setAccountFilter,
     reload,
     create,
     update,

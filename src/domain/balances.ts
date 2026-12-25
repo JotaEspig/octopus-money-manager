@@ -37,3 +37,19 @@ export function accountBalances(
   }
   return balances
 }
+
+/**
+ * Efeito de UM lançamento no saldo de UMA conta, em centavos (0 se não a
+ * envolve). Mesma regra de `accountBalances`, do ponto de vista da conta —
+ * é o sinal que aparece no extrato do banco: transferência que sai é negativa,
+ * a que entra é positiva. `excludeFromReports` não muda saldo.
+ */
+export function effectOn(t: Transaction, accountId: string): number {
+  let cents = 0
+  if (t.accountId === accountId) {
+    if (t.kind === 'income' || t.kind === 'adjustment') cents += t.amountCents
+    else cents -= t.amountCents // despesa e transferência que sai
+  }
+  if (t.kind === 'transfer' && t.toAccountId === accountId) cents += t.amountCents
+  return cents
+}

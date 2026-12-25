@@ -4,11 +4,19 @@
  *
  *   npm run ui:snapshot -- <saida.png> [rota] [--width 1440] [--height 900] [--dark]
  *       [--click "texto do botão"] [--full] [--wait "texto a esperar"]
+ *       [--select "rótulo do select=texto da opção"]
+ *
+ * Entra sozinho: monta o cookie de sessão com o login dos scripts
+ * (`npm run auth:login`, secrets/oauth-token.json) e o MONEY_SESSION_SECRET.
  *
  * Ex.: npm run ui:snapshot -- /tmp/lanc.png /
  *      npm run ui:snapshot -- /tmp/form.png / --click "Novo lançamento"
  */
+import { existsSync } from 'node:fs'
 import puppeteer from 'puppeteer-core'
+import { loadEnv } from '@/lib/env'
+import { SESSION_COOKIE, sealSession } from '@/server/session'
+import { CLI_TOKEN_PATH, readCliToken } from '@/sheets/cli-auth'
 
 const args = process.argv.slice(2)
 const flag = (name: string) => {
@@ -33,12 +41,41 @@ try {
   page.on('pageerror', (e) => errors.push(String(e)))
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
 
+  if (existsSync(CLI_TOKEN_PATH)) {
+    const token = readCliToken()
+    const value = sealSession(
+      { refreshToken: token.refreshToken, email: token.email, ...(token.spreadsheetId ? { spreadsheetId: token.spreadsheetId } : {}) },
+      loadEnv().sessionSecret,
+    )
+    await browser.setCookie({ name: SESSION_COOKIE, value, domain: '127.0.0.1', path: '/', httpOnly: true, sameSite: 'Lax' })
+  }
+
   await page.goto(`http://127.0.0.1:3000${route}`, { waitUntil: 'networkidle0', timeout: 60_000 })
   // Espera os dados da planilha chegarem (a tela mostra "Lendo a planilha…" até lá).
   await page.waitForFunction(() => !document.body.innerText.includes('Lendo a planilha'), { timeout: 60_000 })
 
   const waitFor = flag('wait')
   if (waitFor) await page.waitForFunction((t) => document.body.innerText.includes(t), { timeout: 20_000 }, waitFor)
+
+  const select = flag('select')
+  if (select) {
+    const [label, option] = select.split('=') as [string, string]
+    const ok = await page.evaluate(
+      (l, o) => {
+        const el = document.querySelector<HTMLSelectElement>(`select[aria-label="${l}"]`)
+        const opt = el && [...el.options].find((x) => x.text.trim().startsWith(o))
+        if (!el || !opt) return false
+        // React só percebe a mudança pelo setter nativo + evento.
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(el, opt.value)
+        el.dispatchEvent(new Event('change', { bubbles: true }))
+        return true
+      },
+      label,
+      option,
+    )
+    if (!ok) throw new Error(`Select "${label}" ou opção "${option}" não encontrado`)
+    await new Promise((r) => setTimeout(r, 600))
+  }
 
   const click = flag('click')
   if (click) {

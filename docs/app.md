@@ -83,7 +83,7 @@ formulário e na rota: o que a interface recusa, a rota também recusa.
 
 | Tela | O que faz |
 |---|---|
-| Lançamentos (`/`) | Mês, 4 cartões de resumo (receitas, despesas, resultado, patrimônio), visão **Lista** (tabela por dia) ou **Calendário**, busca em todos os meses; ao lado, maiores despesas do mês e faturas dos cartões com **Pagar** |
+| Lançamentos (`/`) | Mês, 4 cartões de resumo (receitas, despesas, resultado, patrimônio), visões **Lista**, **Calendário**, **Semanal** e **Anual**, **filtro por conta** (vira extrato), busca em todos os meses; ao lado, maiores despesas do mês e faturas dos cartões com **Pagar** |
 | Estatísticas (`/stats`) | Despesas/receitas por categoria (rosca + subcategorias), receitas × despesas em 12 meses, patrimônio em 24 meses |
 | Contas (`/accounts`) | Ativos, dívidas, patrimônio, saldos por tipo; nos cartões, fatura fechada, em andamento e **Pagar**; **Nova conta**, lápis para editar e a lista de arquivadas |
 | Categorias (`/categories`) | Árvore de despesas e de receitas com a contagem de lançamentos; criar, subcategoria, editar, mover, arquivar |
@@ -113,6 +113,23 @@ todos os meses.
 - **Anual:** os 12 meses com receitas, despesas, resultado, taxa de poupança e patrimônio
   no fim do mês, mais o total do ano e o gráfico. Clicar num mês abre a lista dele.
   `yearSummary`; a navegação passa a ser por ano.
+
+### Filtro por conta (extrato)
+
+O seletor ao lado da busca restringe todas as visões (e a busca) a UMA conta,
+para conferir lado a lado com o extrato do banco. Com conta escolhida:
+
+- os cartões do topo viram **saldo inicial** (fim do mês anterior), **entradas**,
+  **saídas** e **saldo final** do mês (com aviso quando inclui data futura);
+- cada valor aparece com o **sinal do efeito na conta** (transferência que sai é
+  negativa, a que entra é positiva) e a coluna vira **Contrapartida** (← de onde
+  veio, → para onde foi);
+- a faixa de cada dia mostra o **saldo no fim do dia**, o número do extrato.
+
+Conta tudo o que mexe no saldo, inclusive o que está fora dos relatórios.
+`accountStatement` (`src/domain/reports.ts`) e `effectOn` (`balances.ts`, mesma
+regra de `accountBalances`). O filtro fica no `DataProvider`: sobrevive à troca
+de aba; conta que some da planilha deixa de filtrar.
 
 ## Destaque de vencimento da fatura (só no app)
 
@@ -181,7 +198,11 @@ npm run dev                                   # 127.0.0.1:3000
 npm run ui:snapshot -- saida.png /            # Firefox headless, 1440×900
 npm run ui:snapshot -- saida.png / --click "Novo lançamento"
 npm run ui:snapshot -- saida.png /stats --dark
+npm run ui:snapshot -- saida.png / --select "Filtrar por conta=Itaú"
 ```
+
+O app exige login: o script entra sozinho montando o cookie de sessão com o
+login dos scripts (`npm run auth:login`) e o `MONEY_SESSION_SECRET`.
 
 Usa o Firefox do sistema via `puppeteer-core` (só desenvolvimento). Lições:
 o campo de data mostra `mm/dd/aaaa` no Firefox sem locale pt-BR; para selecionar

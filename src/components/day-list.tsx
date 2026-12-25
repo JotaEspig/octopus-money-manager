@@ -1,6 +1,7 @@
 'use client'
 
-import { ArrowRight, EyeOff, Repeat } from 'lucide-react'
+import { ArrowLeft, ArrowRight, EyeOff, Repeat } from 'lucide-react'
+import { effectOn } from '@/domain/balances'
 import type { DayGroup } from '@/domain/reports'
 import type { Transaction } from '@/domain/types'
 import { dayTitle } from '@/lib/format'
@@ -8,10 +9,20 @@ import { useApp } from './data-provider'
 import { Money, cx } from './ui'
 
 /**
+ * Visão de extrato de UMA conta: valores com o sinal do efeito nela e, na faixa
+ * de cada dia, o saldo no fim do dia (o que o extrato do banco mostra).
+ */
+export interface AccountPerspective {
+  accountId: string
+  /** Saldo no fim de cada dia, por data. Ausente = não mostra saldo (ex.: busca). */
+  closingByDay?: ReadonlyMap<string, number>
+}
+
+/**
  * Lançamentos em tabela, agrupados por dia: cada dia ganha uma faixa com o total
  * e, embaixo, uma linha por lançamento. Clicar na linha abre a edição.
  */
-export function TransactionTable({ days, showYear = false }: { days: DayGroup[]; showYear?: boolean }) {
+export function TransactionTable({ days, showYear = false, perspective }: { days: DayGroup[]; showYear?: boolean; perspective?: AccountPerspective }) {
   return (
     <table className="w-full table-fixed border-collapse text-sm">
       <colgroup>
@@ -25,7 +36,7 @@ export function TransactionTable({ days, showYear = false }: { days: DayGroup[];
         <tr>
           <th className="px-5 py-2.5 font-medium">Categoria</th>
           <th className="py-2.5 font-medium">Descrição</th>
-          <th className="py-2.5 font-medium">Conta</th>
+          <th className="py-2.5 font-medium">{perspective ? 'Contrapartida' : 'Conta'}</th>
           <th className="py-2.5 text-center font-medium" />
           <th className="px-5 py-2.5 text-right font-medium">Valor</th>
         </tr>
@@ -40,15 +51,24 @@ export function TransactionTable({ days, showYear = false }: { days: DayGroup[];
                   {dayTitle(day.date)}
                   {showYear ? ` · ${day.date.slice(0, 4)}` : ''}
                 </span>
-                <span className="flex gap-4">
-                  {day.incomeCents > 0 ? <Money cents={day.incomeCents} tone="income" /> : null}
-                  {day.expenseCents > 0 ? <Money cents={day.expenseCents} tone="expense" /> : null}
-                </span>
+                {perspective?.closingByDay?.has(day.date) ? (
+                  <span className="flex items-center gap-1.5">
+                    <span className="font-medium text-ink-muted">Saldo do dia</span>
+                    <Money cents={perspective.closingByDay.get(day.date) ?? 0} signed />
+                  </span>
+                ) : perspective ? (
+                  <Money cents={day.items.reduce((s, t) => s + effectOn(t, perspective.accountId), 0)} tone="auto" signed />
+                ) : (
+                  <span className="flex gap-4">
+                    {day.incomeCents > 0 ? <Money cents={day.incomeCents} tone="income" /> : null}
+                    {day.expenseCents > 0 ? <Money cents={day.expenseCents} tone="expense" /> : null}
+                  </span>
+                )}
               </div>
             </th>
           </tr>
           {day.items.map((t) => (
-            <Row key={t.id} t={t} />
+            <Row key={t.id} t={t} perspective={perspective} />
           ))}
         </tbody>
       ))}
@@ -56,7 +76,7 @@ export function TransactionTable({ days, showYear = false }: { days: DayGroup[];
   )
 }
 
-function Row({ t }: { t: Transaction }) {
+function Row({ t, perspective }: { t: Transaction; perspective?: AccountPerspective | undefined }) {
   const { accountById, categoryById, setDialog } = useApp()
   const account = accountById.get(t.accountId)?.name.trim() ?? '?'
   const to = t.toAccountId ? (accountById.get(t.toAccountId)?.name.trim() ?? '?') : null
@@ -79,7 +99,15 @@ function Row({ t }: { t: Transaction }) {
       <td className={cx('truncate px-5 py-2.5 font-medium', (t.kind === 'transfer' || t.kind === 'adjustment' || !category) && 'text-ink-muted', t.excludeFromReports && 'opacity-60')}>{title}</td>
       <td className="truncate py-2.5 pr-3 text-ink-muted">{t.description}</td>
       <td className="py-2.5 pr-3 text-ink-muted">
-        {t.kind === 'transfer' ? (
+        {perspective ? (
+          // No extrato a conta é sempre a filtrada: mostra para onde foi ou de onde veio.
+          t.kind === 'transfer' ? (
+            <span className="flex items-center gap-1">
+              {t.accountId === perspective.accountId ? <ArrowRight size={12} className="shrink-0" aria-label="para" /> : <ArrowLeft size={12} className="shrink-0" aria-label="de" />}
+              <span className="min-w-0 truncate">{t.accountId === perspective.accountId ? to : account}</span>
+            </span>
+          ) : null
+        ) : t.kind === 'transfer' ? (
           <span className="flex items-center gap-1">
             {/* A origem não encolhe até 55% (nome curto aparece inteiro); o destino ocupa o que sobrar. */}
             <span className="max-w-[55%] shrink-0 truncate">{account}</span>
@@ -102,7 +130,11 @@ function Row({ t }: { t: Transaction }) {
         </span>
       </td>
       <td className="px-5 py-2.5 text-right font-semibold">
-        <Money cents={t.amountCents} tone={t.kind === 'adjustment' ? 'auto' : tone} />
+        {perspective ? (
+          <Money cents={effectOn(t, perspective.accountId)} tone="auto" signed />
+        ) : (
+          <Money cents={t.amountCents} tone={t.kind === 'adjustment' ? 'auto' : tone} />
+        )}
       </td>
     </tr>
   )

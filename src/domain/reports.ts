@@ -1,5 +1,5 @@
 import { addDays, addMonths, daysInMonth, weekdayOf } from '@/lib/dates'
-import { accountBalances } from './balances'
+import { accountBalances, effectOn } from './balances'
 import type { Account, Category, Transaction } from './types'
 
 /**
@@ -277,4 +277,62 @@ export function yearSummary(txs: readonly Transaction[], year: number): YearSumm
   const incomeCents = months.reduce((s, m) => s + m.incomeCents, 0)
   const expenseCents = months.reduce((s, m) => s + m.expenseCents, 0)
   return { year, months, incomeCents, expenseCents, balanceCents: incomeCents - expenseCents }
+}
+
+export interface StatementItem {
+  transaction: Transaction
+  /** Efeito na conta: positivo entra, negativo sai. */
+  deltaCents: number
+}
+
+export interface StatementDay {
+  date: string
+  items: StatementItem[]
+  /** Saldo da conta no FIM do dia — o número que o extrato do banco mostra. */
+  closingCents: number
+}
+
+export interface AccountStatement {
+  accountId: string
+  month: string
+  /** Saldo no fim do mês anterior. */
+  openingCents: number
+  inCents: number
+  /** Saídas, como valor positivo. */
+  outCents: number
+  closingCents: number
+  /** Dias com movimento, do mais recente para o mais antigo (como a lista). */
+  days: StatementDay[]
+}
+
+/**
+ * Extrato de UMA conta no mês: saldo inicial, entradas, saídas e o saldo no fim
+ * de cada dia, para conferir lado a lado com o extrato do banco. Conta tudo que
+ * mexe no saldo (inclusive o que está fora dos relatórios e o que tem data
+ * futura dentro do mês).
+ */
+export function accountStatement(accountId: string, txs: readonly Transaction[], month: string): AccountStatement {
+  const start = `${month}-01`
+  let openingCents = 0
+  const byDay = new Map<string, StatementItem[]>()
+  for (const t of txs) {
+    const deltaCents = effectOn(t, accountId)
+    if (deltaCents === 0 && t.accountId !== accountId && t.toAccountId !== accountId) continue
+    if (t.date < start) openingCents += deltaCents
+    else if (monthOf(t.date) === month) byDay.set(t.date, [...(byDay.get(t.date) ?? []), { transaction: t, deltaCents }])
+  }
+
+  let running = openingCents
+  let inCents = 0
+  let outCents = 0
+  const ascending = [...byDay.entries()].sort(([a], [b]) => a.localeCompare(b))
+  const days: StatementDay[] = ascending.map(([date, items]) => {
+    for (const { deltaCents } of items) {
+      running += deltaCents
+      if (deltaCents > 0) inCents += deltaCents
+      else outCents -= deltaCents
+    }
+    return { date, items, closingCents: running }
+  })
+  return { accountId, month, openingCents, inCents, outCents, closingCents: running, days: days.reverse() }
 }

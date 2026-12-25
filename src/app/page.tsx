@@ -10,7 +10,8 @@ import { dueLabel, dueTone, useCardDues } from '@/components/due'
 import { Banner, Empty, Kbd, Money, MonthNav, Panel, Segmented, StatCard, YearNav, cx, inputClass } from '@/components/ui'
 import { WeekView } from '@/components/week-view'
 import { YearView } from '@/components/year-view'
-import { accountOverview, calendarMonth, categoryBreakdown, groupByDay, monthSummary, weeklySummary, yearSummary } from '@/domain/reports'
+import { accountBalances } from '@/domain/balances'
+import { accountOverview, accountStatement, calendarMonth, categoryBreakdown, groupByDay, monthSummary, weeklySummary, yearSummary } from '@/domain/reports'
 import { dayMonth } from '@/lib/format'
 
 type View = 'list' | 'calendar' | 'week' | 'year'
@@ -18,23 +19,40 @@ type View = 'list' | 'calendar' | 'week' | 'year'
 /**
  * Lançamentos em quatro visões: Lista (por dia), Calendário, Semanal e Anual.
  * A busca olha todos os meses; o painel da direita traz categorias e faturas.
+ *
+ * Com uma CONTA escolhida, tudo se restringe a ela e a lista vira extrato:
+ * valor com o sinal do efeito na conta, saldo no fim de cada dia e, no topo,
+ * saldo inicial, entradas, saídas e saldo final — para conferir com o banco.
  */
 export default function TransactionsPage() {
-  const { data, month, setMonth, accountById, categoryById, archivedIds, setDialog } = useApp()
+  const { data, month, setMonth, accountById, categoryById, archivedIds, setDialog, accountFilter, setAccountFilter } = useApp()
   const [query, setQuery] = useState('')
   const [view, setView] = useState<View>('list')
   const [selectedDay, setSelectedDay] = useState<string | null>(null)
   const [selectedWeek, setSelectedWeek] = useState<string | null>(null)
   const dues = useCardDues()
 
-  const txs = data?.transactions ?? []
+  const all = data?.transactions ?? []
+  const txs = useMemo(
+    () => (accountFilter ? all.filter((t) => t.accountId === accountFilter || t.toAccountId === accountFilter) : all),
+    [all, accountFilter],
+  )
+  const statement = useMemo(() => (accountFilter ? accountStatement(accountFilter, all, month) : null), [accountFilter, all, month])
+  const perspective = useMemo(
+    () => (statement ? { accountId: statement.accountId, closingByDay: new Map(statement.days.map((d) => [d.date, d.closingCents])) } : undefined),
+    [statement],
+  )
+  const accountToday = useMemo(
+    () => (data && accountFilter ? (accountBalances(data.accounts, all, data.today).get(accountFilter) ?? 0) : 0),
+    [data, all, accountFilter],
+  )
   const year = Number(month.slice(0, 4))
   const summary = useMemo(() => monthSummary(txs, month), [txs, month])
   const yearly = useMemo(() => yearSummary(txs, year), [txs, year])
   const top = useMemo(() => (data ? categoryBreakdown(txs, data.categories, month, 'expense') : null), [data, txs, month])
   const netWorth = useMemo(
-    () => (data ? accountOverview(data.accounts, archivedIds, txs, data.today).netWorthCents : 0),
-    [data, archivedIds, txs],
+    () => (data ? accountOverview(data.accounts, archivedIds, all, data.today).netWorthCents : 0),
+    [data, archivedIds, all],
   )
   const weeks = useMemo(() => weeklySummary(txs, month), [txs, month])
   const calendar = useMemo(() => calendarMonth(txs, month), [txs, month])
@@ -66,6 +84,34 @@ export default function TransactionsPage() {
 
   if (!data || !top) return null
   const searching = searchResults !== null
+  const focused = accountFilter ? accountById.get(accountFilter) : undefined
+  const sortedAccounts = [...data.accounts].sort((a, b) => a.order - b.order)
+  const accountSelect = (
+    <select
+      className={cx(inputClass.replace('w-full', 'w-52'), focused && 'border-accent font-medium')}
+      value={accountFilter ?? ''}
+      onChange={(e) => setAccountFilter(e.target.value || null)}
+      aria-label="Filtrar por conta"
+    >
+      <option value="">Todas as contas</option>
+      {sortedAccounts.filter((a) => !archivedIds.has(a.id)).map((a) => (
+        <option key={a.id} value={a.id}>
+          {a.name.trim()}
+        </option>
+      ))}
+      {sortedAccounts.some((a) => archivedIds.has(a.id)) ? (
+        <optgroup label="Arquivadas">
+          {sortedAccounts.filter((a) => archivedIds.has(a.id)).map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.name.trim()}
+            </option>
+          ))}
+        </optgroup>
+      ) : null}
+    </select>
+  )
+  // Mês com dia depois de hoje: o saldo final já inclui o que está agendado.
+  const monthHasFuture = month >= data.today.slice(0, 7) && (statement?.days.some((d) => d.date > data.today) ?? false)
   const currentMonth = data.today.slice(0, 7)
   const currentYear = Number(data.today.slice(0, 4))
   const isYear = view === 'year' && !searching
@@ -94,7 +140,7 @@ export default function TransactionsPage() {
               <MonthNav month={month} current={currentMonth} onChange={changeMonth} />
             )}
             <Segmented<View>
-              className="w-[26rem]"
+              className="w-[22rem]"
               value={view}
               onChange={changeView}
               options={[
@@ -106,12 +152,14 @@ export default function TransactionsPage() {
             />
           </div>
         )}
-        <div className="relative w-80">
+        <div className="flex shrink-0 items-center gap-3">
+        {accountSelect}
+        <div className="relative w-64">
           <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted" />
           <input
             data-search
             className={`${inputClass} pl-9 pr-16`}
-            placeholder="Buscar em todos os meses"
+            placeholder="Buscar em tudo"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => e.key === 'Escape' && (setQuery(''), e.currentTarget.blur())}
@@ -127,6 +175,7 @@ export default function TransactionsPage() {
             </span>
           )}
         </div>
+        </div>
       </div>
 
       {data.issues.length > 0 ? (
@@ -135,7 +184,22 @@ export default function TransactionsPage() {
         </Banner>
       ) : null}
 
-      {searching ? null : (
+      {searching ? null : statement && focused && !isYear ? (
+        <div className="grid grid-cols-4 gap-4">
+          <StatCard label="Saldo inicial" hint="no fim do mês anterior">
+            <Money cents={statement.openingCents} tone="auto" />
+          </StatCard>
+          <StatCard label="Entradas no mês">
+            <Money cents={statement.inCents} tone="income" />
+          </StatCard>
+          <StatCard label="Saídas no mês">
+            <Money cents={statement.outCents} tone="expense" />
+          </StatCard>
+          <StatCard label="Saldo final" {...(monthHasFuture ? { hint: 'inclui lançamentos com data futura' } : {})}>
+            <Money cents={statement.closingCents} tone="auto" />
+          </StatCard>
+        </div>
+      ) : searching ? null : (
         <div className="grid grid-cols-4 gap-4">
           <StatCard label={isYear ? `Receitas de ${year}` : 'Receitas do mês'}>
             <Money cents={isYear ? yearly.incomeCents : summary.incomeCents} tone="income" />
@@ -146,15 +210,21 @@ export default function TransactionsPage() {
           <StatCard label={isYear ? `Resultado de ${year}` : 'Resultado do mês'}>
             <Money cents={isYear ? yearly.balanceCents : summary.balanceCents} tone="auto" />
           </StatCard>
-          <StatCard label="Patrimônio hoje">
-            <Money cents={netWorth} />
-          </StatCard>
+          {focused ? (
+            <StatCard label={`Saldo hoje · ${focused.name.trim()}`}>
+              <Money cents={accountToday} tone="auto" />
+            </StatCard>
+          ) : (
+            <StatCard label="Patrimônio hoje">
+              <Money cents={netWorth} />
+            </StatCard>
+          )}
         </div>
       )}
 
       <div className={cx('grid items-start gap-5', isYear ? 'grid-cols-1' : 'grid-cols-[minmax(0,1fr)_320px]')}>
         {searching ? (
-          <Panel flush>{searchResults.length === 0 ? <Empty>Nada encontrado.</Empty> : <TransactionTable days={searchResults} showYear />}</Panel>
+          <Panel flush>{searchResults.length === 0 ? <Empty>Nada encontrado.</Empty> : <TransactionTable days={searchResults} showYear {...(accountFilter ? { perspective: { accountId: accountFilter } } : {})} />}</Panel>
         ) : view === 'year' ? (
           <YearView summary={yearly} selectedMonth={month} onPick={(m) => (setMonth(m), changeView('list'))} />
         ) : view === 'calendar' ? (
@@ -163,7 +233,7 @@ export default function TransactionsPage() {
               <CalendarView weeks={calendar} selected={selectedDay} today={data.today} onSelect={setSelectedDay} />
             </Panel>
             <Panel flush>
-              {dayItems.length === 0 ? <Empty>{selectedDay ? 'Nenhum lançamento neste dia.' : 'Selecione um dia para ver os lançamentos.'}</Empty> : <TransactionTable days={dayItems} />}
+              {dayItems.length === 0 ? <Empty>{selectedDay ? 'Nenhum lançamento neste dia.' : 'Selecione um dia para ver os lançamentos.'}</Empty> : <TransactionTable days={dayItems} {...(perspective ? { perspective } : {})} />}
             </Panel>
           </div>
         ) : view === 'week' ? (
@@ -172,12 +242,16 @@ export default function TransactionsPage() {
               <WeekView weeks={weeks} selected={selectedWeek} onSelect={setSelectedWeek} />
             </Panel>
             <Panel flush>
-              {weekItems.length === 0 ? <Empty>{selectedWeek ? 'Nenhum lançamento nesta semana.' : 'Selecione uma semana para ver os lançamentos.'}</Empty> : <TransactionTable days={weekItems} />}
+              {weekItems.length === 0 ? <Empty>{selectedWeek ? 'Nenhum lançamento nesta semana.' : 'Selecione uma semana para ver os lançamentos.'}</Empty> : <TransactionTable days={weekItems} {...(perspective ? { perspective } : {})} />}
             </Panel>
           </div>
         ) : (
           <Panel flush>
-            {monthDays.length === 0 ? <Empty>Nenhum lançamento neste mês. Use o botão “Novo lançamento”.</Empty> : <TransactionTable days={monthDays} />}
+            {monthDays.length === 0 ? (
+              <Empty>{focused ? `Nenhum lançamento em ${focused.name.trim()} neste mês.` : 'Nenhum lançamento neste mês. Use o botão “Novo lançamento”.'}</Empty>
+            ) : (
+              <TransactionTable days={monthDays} {...(perspective ? { perspective } : {})} />
+            )}
           </Panel>
         )}
 

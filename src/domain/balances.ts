@@ -1,0 +1,39 @@
+import type { Account, Transaction } from './types'
+
+/**
+ * Saldo por conta — SEMPRE projeção do ledger, nunca campo guardado.
+ *
+ * - receita soma, despesa subtrai, ajuste soma (tem sinal);
+ * - transferência tira da origem e põe no destino;
+ * - cartão de crédito fica NEGATIVO quando há dívida; pagar a fatura é uma
+ *   transferência para ele e o leva de volta a zero.
+ *
+ * `asOf` (inclusive) deixa de fora o que ainda vai acontecer — parcelas e
+ * recorrências futuras já existem no ledger, mas não são saldo de hoje.
+ */
+export function accountBalances(
+  accounts: readonly Account[],
+  transactions: readonly Transaction[],
+  asOf?: string,
+): Map<string, number> {
+  const balances = new Map<string, number>(accounts.map((a) => [a.id, 0]))
+  const add = (id: string, cents: number) => balances.set(id, (balances.get(id) ?? 0) + cents)
+
+  for (const t of transactions) {
+    if (asOf !== undefined && t.date > asOf) continue
+    switch (t.kind) {
+      case 'income':
+      case 'adjustment':
+        add(t.accountId, t.amountCents)
+        break
+      case 'expense':
+        add(t.accountId, -t.amountCents)
+        break
+      case 'transfer':
+        add(t.accountId, -t.amountCents)
+        if (t.toAccountId) add(t.toAccountId, t.amountCents)
+        break
+    }
+  }
+  return balances
+}

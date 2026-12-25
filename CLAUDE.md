@@ -18,6 +18,7 @@ Mesma arquitetura do `octopus-investments-manager`.
 | `src/lib/` | Dinheiro (centavos), datas, schemas de entrada, erros |
 | `apps-script/` | Roda dentro da planilha: ID/carimbo das linhas digitadas, recorrências |
 | `scripts/` | `npm run import:check` etc. |
+| `mcp/` | Servidor MCP: o agente consulta, verifica e lança (`docs/mcp.md`) |
 | `docs/` | Regras de negócio, por assunto |
 
 `src/sheets/` também tem `client.ts` (API + retry), `bootstrap.ts` (instalador),
@@ -25,7 +26,7 @@ Mesma arquitetura do `octopus-investments-manager`.
 As abas de APRESENTAÇÃO (Painel, Fluxo mensal, Por categoria, Saldos, Faturas)
 são `views.ts` (layout + fórmulas), `views-install.ts` e `views-verify.ts`.
 
-Ainda por construir: `mcp/`. Ideias adiadas (orçamento etc.): `docs/ideas.md`.
+Ideias adiadas (orçamento etc.): `docs/ideas.md`.
 
 | Arquivo | Assunto |
 |---|---|
@@ -35,6 +36,7 @@ Ainda por construir: `mcp/`. Ideias adiadas (orçamento etc.): `docs/ideas.md`.
 | `docs/app.md` | O app: decisões, fluxo de dados, regras de escrita, conflito, telas, como ver o visual |
 | `docs/ideas.md` | Ideias discutidas e deliberadamente NÃO implementadas (orçamento) |
 | `docs/apps-script.md` | O que o script faz, instalação, duplicação com `schema.ts` |
+| `docs/mcp.md` | Servidor MCP: ferramentas, regras de escrita, instalação |
 | `docs/exchange.md` | Formato JSON de exportação/importação e suas regras |
 | `docs/auth.md` | Login com Google, sessão, escopos, Picker, configuração no Google Cloud |
 

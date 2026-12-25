@@ -18,12 +18,34 @@ própria (`src/sheets/codec.ts`).
 
 ## Instalação
 
-1. Planilha → **Extensões → Apps Script**.
-2. Apague o conteúdo do editor, cole `apps-script/Code.gs`, **Salvar**.
-3. Selecione `installTriggers` e **Executar**; autorize quando pedir.
-4. Recarregue a planilha: aparece o menu **Money Manager**.
+**O app instala.** Ao criar ou escolher a planilha (e em *Mais → Automação*, e
+no `npm run sheet:install`), `src/sheets/script-install.ts` usa a Apps Script API:
 
-O `onEdit` funciona sozinho; só a recorrência diária precisa do passo 3.
+1. `projects.create` com `parentId` = planilha → script **vinculado**. O ID vai
+   para `Config.script_id` (não existe API que liste scripts vinculados a um
+   arquivo; sem isso cada chamada criaria outro projeto).
+2. `projects.updateContent` com `Code.gs` + manifesto. O hash vai para
+   `Config.script_hash`; se o `Code.gs` do app mudar, a próxima chamada reenvia.
+3. Projeto apagado à mão (404) → cria outro.
+
+O que continua manual, **uma vez**: abrir a planilha → menu **Money Manager →
+Instalar gatilho diário** → autorizar. Gatilho de horário não pode ser criado
+por API — precisa da autorização da pessoa dentro do script. O `onEdit` é
+gatilho simples e funciona assim que o código chega.
+
+Pré-requisitos de quem usa (ver `docs/auth.md`):
+
+- Ligar a **Google Apps Script API** em `script.google.com/home/usersettings`
+  (configuração da CONTA, não do projeto). Sem isso a API devolve 403 e o app
+  mostra o link; o resto do app funciona.
+- Não colar o script à mão numa planilha já instalada pelo app: ficariam dois
+  projetos vinculados, e o `onEdit` rodaria duas vezes. Planilha antiga com
+  script colado à mão: antes de ligá-la ao app, abra Extensões → Apps Script e
+  apague todo o conteúdo do `Code.gs` desse projeto (e o gatilho diário dele,
+  em Acionadores).
+
+Instalação manual (sem o app) continua possível: Extensões → Apps Script →
+colar `Code.gs` → Salvar → executar `installTriggers`.
 
 ## Duplicação consciente
 

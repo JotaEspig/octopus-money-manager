@@ -1,9 +1,11 @@
 'use client'
 
-import { ChartPie, ExternalLink, List, MoreHorizontal, Plus, RefreshCw, Tags, Wallet } from 'lucide-react'
+import { ArrowLeftRight, ChartPie, ExternalLink, List, LogOut, MoreHorizontal, Plus, RefreshCw, Tags, Wallet } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, type ReactNode } from 'react'
+import { api } from '@/lib/client-api'
+import { LoginScreen, SpreadsheetScreen, logout } from './connect-screens'
 import { useApp } from './data-provider'
 import { AccountDialog, CategoryDialog } from './catalog-dialogs'
 import { DueAlerts } from './due-alerts'
@@ -52,6 +54,15 @@ export function AppShell({ children }: { children: ReactNode }) {
   useShortcuts(Boolean(data) && dialog === null, () => setDialog({ type: 'new' }))
 
   const loaded = data ? new Date(data.loadedAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : null
+
+  // Antes do conteúdo: entrar com Google e ligar uma planilha.
+  if (!data && error?.needs === 'login') return <LoginScreen />
+  if (!data && error?.needs === 'spreadsheet') return <SpreadsheetScreen onDone={() => void reload(true)} />
+
+  const switchSpreadsheet = async () => {
+    await api<void>('/api/spreadsheet', { method: 'DELETE' })
+    window.location.href = '/'
+  }
 
   return (
     <div className="flex min-h-screen">
@@ -112,6 +123,20 @@ export function AppShell({ children }: { children: ReactNode }) {
             className="flex items-center gap-2 rounded-xl px-3 py-2 text-left text-ink-muted transition-colors hover:bg-surface-sunken/60 hover:text-ink disabled:opacity-60"
           >
             <RefreshCw size={16} className={loading ? 'animate-spin' : ''} /> Atualizar
+          </button>
+          {data ? (
+            <button
+              onClick={() => void switchSpreadsheet()}
+              className="flex items-center gap-2 rounded-xl px-3 py-2 text-left text-ink-muted transition-colors hover:bg-surface-sunken/60 hover:text-ink"
+            >
+              <ArrowLeftRight size={16} /> Trocar planilha
+            </button>
+          ) : null}
+          <button
+            onClick={() => void logout()}
+            className="flex items-center gap-2 rounded-xl px-3 py-2 text-left text-ink-muted transition-colors hover:bg-surface-sunken/60 hover:text-ink"
+          >
+            <LogOut size={16} /> Sair
           </button>
           {loaded ? <p className="px-3 pt-1 text-[11px] text-ink-muted">Planilha lida às {loaded}</p> : null}
         </div>

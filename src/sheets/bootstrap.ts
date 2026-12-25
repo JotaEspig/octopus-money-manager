@@ -282,3 +282,16 @@ export async function writeConfig(ctx: SheetsContext, key: string, value: string
     }),
   )
 }
+
+/** Lê uma chave de `Config` (`null` se a aba ou a chave não existir). */
+export async function readConfig(ctx: SheetsContext, key: string): Promise<string | null> {
+  try {
+    const rows = await values(ctx, ref(SHEET.config, 'A:B'))
+    const row = rows.find((r) => r[0] === key)
+    return row?.[1] === undefined || row[1] === '' ? null : String(row[1])
+  } catch (error) {
+    // 400 = a aba Config ainda não existe (planilha não instalada).
+    if ((error as { code?: number }).code === 400) return null
+    throw error
+  }
+}

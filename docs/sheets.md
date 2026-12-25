@@ -11,7 +11,7 @@ Regra de migração de schema: `CLAUDE.md` da raiz.
 | `Contas` | Contas, cartões e débitos (fechamento/vencimento nos cartões de crédito) |
 | `Categorias` | Receita/despesa, com categoria pai |
 | `Recorrências` | Regras (o Apps Script gera as ocorrências) |
-| `Config` | Chave/valor; guarda `schema_version`. Nome nunca muda |
+| `Config` | Chave/valor; guarda `schema_version`, `script_id` e `script_hash` (Apps Script instalado pelo app). Nome nunca muda |
 
 Em `Lançamentos`, as colunas `Mês` e `Valor assinado` são **derivadas**
 (ARRAYFORMULA no cabeçalho): o código nunca escreve nelas. `Valor assinado`
@@ -159,8 +159,9 @@ lançamentos continuam na base (e o app calcula tudo a partir deles, sem limite)
 
 | Comando | O que faz |
 |---|---|
-| `npm run sheet:ping` | Só confere que a service account enxerga a planilha |
-| `npm run sheet:install` | Cria/atualiza abas de dados (formatos, listas) e **reconstrói as de apresentação**. Idempotente; recusa se o cabeçalho de uma aba COM dados divergir |
+| `npm run auth:login [-- <ID>]` | Login com Google para os scripts; grava `secrets/oauth-token.json` e a planilha dos scripts |
+| `npm run sheet:ping` | Só confere que o login dos scripts enxerga a planilha |
+| `npm run sheet:install` | Cria/atualiza abas de dados (formatos, listas), **reconstrói as de apresentação** e instala/atualiza o Apps Script. Idempotente; recusa se o cabeçalho de uma aba COM dados divergir |
 | `npm run sheet:import -- <backup.mmbak> [--dry-run]` | Importa o backup. **Só acrescenta**: ID que já existe é deixado como está |
 | `npm run sheet:snapshot -- "<aba>" <arquivo.pdf> [A1:R36]` | Exporta uma aba como PDF (com gráficos) para conferir o visual; o intervalo opcional inclui gráficos à direita |
 | `npm run verify:sheet [-- <backup.mmbak>]` | Lê tudo de volta e confere erros de linha, igualdade com o backup, saldos e fórmulas derivadas |

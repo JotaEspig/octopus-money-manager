@@ -1,0 +1,499 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "description": "URL do JSON Schema (opcional, para editores).",
+      "type": "string"
+    },
+    "format": {
+      "type": "string",
+      "const": "octopus-money-manager"
+    },
+    "version": {
+      "type": "number",
+      "const": 1
+    },
+    "exportedAt": {
+      "description": "Quando o arquivo foi gerado (ISO 8601).",
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+    },
+    "accounts": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[^\\s=+\\-@'][^\\s]*$",
+            "description": "Identificador estável e único dentro da coleção (ex.: um UUID). Reimportar o mesmo ID não duplica."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Nome da conta. Único (sem diferenciar maiúsculas/acentos): é como a planilha referencia a conta."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "cash",
+              "account",
+              "credit_card",
+              "debit_card",
+              "savings",
+              "loan",
+              "prepaid",
+              "investment",
+              "overdraft",
+              "insurance",
+              "other"
+            ],
+            "description": "Tipo da conta."
+          },
+          "groupName": {
+            "default": "",
+            "description": "Grupo exibido (ex.: \"Bancos\", \"Cartões\").",
+            "type": "string",
+            "maxLength": 100
+          },
+          "closingDay": {
+            "default": null,
+            "description": "Só credit_card (obrigatório nele): dia em que a fatura fecha.",
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 31
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dueDay": {
+            "default": null,
+            "description": "Só credit_card (obrigatório nele): dia de vencimento da fatura.",
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 31
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "linkedAccountId": {
+            "default": null,
+            "description": "Só debit_card: ID da conta (sem vínculo) onde as compras são debitadas. null nos outros.",
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[^\\s=+\\-@'][^\\s]*$",
+                "description": "Identificador estável e único dentro da coleção (ex.: um UUID). Reimportar o mesmo ID não duplica."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "order": {
+            "default": 0,
+            "description": "Ordem de exibição.",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "currency": {
+            "default": "BRL",
+            "description": "Moeda ISO 4217.",
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "archived": {
+            "default": false,
+            "description": "Arquivada: some das listas, mas continua valendo nos lançamentos antigos.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind"
+        ],
+        "additionalProperties": false,
+        "description": "Conta, cartão ou carteira."
+      }
+    },
+    "categories": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[^\\s=+\\-@'][^\\s]*$",
+            "description": "Identificador estável e único dentro da coleção (ex.: um UUID). Reimportar o mesmo ID não duplica."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Nome. Único entre as irmãs (mesmo tipo e mesma categoria pai)."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "income",
+              "expense"
+            ],
+            "description": "Receita ou despesa."
+          },
+          "parentId": {
+            "default": null,
+            "description": "ID da categoria pai, do mesmo tipo e sem pai (só há dois níveis). null para categoria de primeiro nível.",
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[^\\s=+\\-@'][^\\s]*$",
+                "description": "Identificador estável e único dentro da coleção (ex.: um UUID). Reimportar o mesmo ID não duplica."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "order": {
+            "default": 0,
+            "description": "Ordem de exibição.",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "archived": {
+            "default": false,
+            "description": "Arquivada: some das listas, mas continua valendo nos lançamentos antigos.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "type"
+        ],
+        "additionalProperties": false,
+        "description": "Categoria ou subcategoria."
+      }
+    },
+    "transactions": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[^\\s=+\\-@'][^\\s]*$",
+            "description": "Identificador estável e único dentro da coleção (ex.: um UUID). Reimportar o mesmo ID não duplica."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "income",
+              "expense",
+              "transfer",
+              "adjustment"
+            ],
+            "description": "income/expense: valor positivo. transfer: de accountId para toAccountId. adjustment: correção de saldo, valor com sinal."
+          },
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "Data local no formato AAAA-MM-DD, sem hora nem fuso."
+          },
+          "accountId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[^\\s=+\\-@'][^\\s]*$",
+            "description": "ID da conta (origem, na transferência)."
+          },
+          "toAccountId": {
+            "default": null,
+            "description": "ID da conta destino. Obrigatório em transfer; null nos outros tipos.",
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[^\\s=+\\-@'][^\\s]*$",
+                "description": "Identificador estável e único dentro da coleção (ex.: um UUID). Reimportar o mesmo ID não duplica."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "categoryId": {
+            "default": null,
+            "description": "ID de categoria do mesmo tipo do lançamento (income/expense). null em transfer e adjustment, ou se não tiver categoria.",
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[^\\s=+\\-@'][^\\s]*$",
+                "description": "Identificador estável e único dentro da coleção (ex.: um UUID). Reimportar o mesmo ID não duplica."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "amountCents": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Valor em centavos inteiros (R$ 12,34 = 1234). Positivo, exceto em adjustment; nunca zero."
+          },
+          "description": {
+            "default": "",
+            "description": "Descrição livre.",
+            "type": "string",
+            "maxLength": 500
+          },
+          "tags": {
+            "default": [],
+            "description": "Etiquetas.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 50
+            }
+          },
+          "installment": {
+            "default": null,
+            "description": "Parcela de compra parcelada, ou null.",
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "groupId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "pattern": "^[^\\s=+\\-@'][^\\s]*$",
+                    "description": "Mesmo valor em todas as parcelas da compra."
+                  },
+                  "number": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991,
+                    "description": "Número desta parcela (1 = primeira)."
+                  },
+                  "total": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991,
+                    "description": "Total de parcelas."
+                  }
+                },
+                "required": [
+                  "groupId",
+                  "number",
+                  "total"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recurrenceId": {
+            "default": null,
+            "description": "ID da recorrência que gerou o lançamento, ou null.",
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[^\\s=+\\-@'][^\\s]*$",
+                "description": "Identificador estável e único dentro da coleção (ex.: um UUID). Reimportar o mesmo ID não duplica."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "excludeFromReports": {
+            "default": false,
+            "description": "Fora de gráficos e totais (não altera saldo).",
+            "type": "boolean"
+          },
+          "sourceUids": {
+            "default": [],
+            "description": "IDs de origem (ex.: backup .mmbak). Uso interno; pode omitir.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "date",
+          "accountId",
+          "amountCents"
+        ],
+        "additionalProperties": false,
+        "description": "Lançamento."
+      }
+    },
+    "recurrences": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[^\\s=+\\-@'][^\\s]*$",
+            "description": "Identificador estável e único dentro da coleção (ex.: um UUID). Reimportar o mesmo ID não duplica."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "income",
+              "expense",
+              "transfer"
+            ],
+            "description": "Tipo do lançamento gerado."
+          },
+          "frequency": {
+            "type": "string",
+            "enum": [
+              "monthly",
+              "unknown"
+            ],
+            "description": "Só monthly é gerada; unknown fica guardada sem gerar."
+          },
+          "accountId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[^\\s=+\\-@'][^\\s]*$",
+            "description": "ID da conta."
+          },
+          "toAccountId": {
+            "default": null,
+            "description": "ID da conta destino. Obrigatório em transfer; null nos outros tipos.",
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[^\\s=+\\-@'][^\\s]*$",
+                "description": "Identificador estável e único dentro da coleção (ex.: um UUID). Reimportar o mesmo ID não duplica."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "categoryId": {
+            "default": null,
+            "description": "ID de categoria do mesmo tipo (income/expense), ou null.",
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[^\\s=+\\-@'][^\\s]*$",
+                "description": "Identificador estável e único dentro da coleção (ex.: um UUID). Reimportar o mesmo ID não duplica."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "amountCents": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Valor em centavos inteiros, positivo."
+          },
+          "description": {
+            "default": "",
+            "description": "Descrição dos lançamentos gerados.",
+            "type": "string",
+            "maxLength": 500
+          },
+          "nextDate": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "Próxima data a gerar (AAAA-MM-DD)."
+          },
+          "endDate": {
+            "default": null,
+            "description": "Última data a gerar (AAAA-MM-DD), ou null para sem fim.",
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "description": "Data local no formato AAAA-MM-DD, sem hora nem fuso."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "active": {
+            "default": true,
+            "description": "Desativada não gera mais lançamentos.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "frequency",
+          "accountId",
+          "amountCents",
+          "nextDate"
+        ],
+        "additionalProperties": false,
+        "description": "Regra de lançamento recorrente (o Apps Script da planilha gera as ocorrências)."
+      }
+    }
+  },
+  "required": [
+    "format",
+    "version"
+  ],
+  "additionalProperties": false,
+  "description": "Dados do Octopus Money Manager (contas, categorias, lançamentos e recorrências).",
+  "$id": "urn:octopus-money-manager:exchange:v1",
+  "title": "Octopus Money Manager — formato de troca v1"
+}

@@ -12,9 +12,10 @@ lá aparece no app ao atualizar, e o que se grava no app vai para a planilha.
 - **O app TEM gráficos** (diferente do Octopus Investments, que deixa o painel
   só na planilha). É um app de finanças pessoais: os gráficos são o produto. O custo é calcular em dois lugares (fórmulas da planilha e
   `src/domain/reports.ts`); `npm run verify:sheet` compara os dois.
-- **Roda em `127.0.0.1`, sem login.** Premissa herdada do Octopus: a chave da
-  service account não sai do disco. Hospedar para acessar de fora do computador
-  exige rever isso (login e onde guardar a chave) — **fora do escopo por ora**.
+- **Login com Google, planilha escolhida pela pessoa.** Não há service account
+  nem `.env` por usuário: quem usa entra com Google e cria ou escolhe a planilha.
+  O servidor não guarda segredo de ninguém (sessão em cookie cifrado), então
+  pode ser hospedado sem mudança — pensado para o futuro app Android. Ver `docs/auth.md`.
 - **Domínio roda no navegador.** O servidor entrega um snapshot (`/api/data`) e
   as telas calculam resumo, categorias e séries com as mesmas funções puras de
   `src/domain/`. Navegar entre meses é instantâneo, sem ir à planilha.
@@ -22,7 +23,8 @@ lá aparece no app ao atualizar, e o que se grava no app vai para a planilha.
 ## Fluxo de dados
 
 ```
-navegador ── GET /api/data ──► store (cache 30s) ──► readAll (planilha)
+navegador ── GET /api/data ──► withSheets (cookie → credencial + planilha)
+                                   └─► store (cache 30s, por usuário+planilha) ──► readAll
     │                              ▲
     └─ POST/PUT/DELETE ─► commands ─► plan (regras, puro) ─► upsertRows / patchRow
                               └─ patchCache: atualiza o cache com o que gravou

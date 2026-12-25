@@ -1,4 +1,4 @@
-import type { MmbakBackup } from '@/import/mmbak'
+import type { Account, Category, Recurrence, Transaction } from '@/domain/types'
 import type { SheetsContext } from './client'
 import {
   encodeAccount,
@@ -29,12 +29,24 @@ export interface ImportReport {
   existingIssues: RowIssue[]
 }
 
+/** O que o importador grava: o domínio mais os estados de arquivamento (o `.mmbak` não tem). */
+export interface ImportSource {
+  accounts: Account[]
+  categories: Category[]
+  transactions: Transaction[]
+  recurrences: Recurrence[]
+  archivedAccountIds?: ReadonlySet<string>
+  archivedCategoryIds?: ReadonlySet<string>
+  inactiveRecurrenceIds?: ReadonlySet<string>
+}
+
 export class ImportConflictError extends Error {
   override name = 'ImportConflictError'
 }
 
 /**
- * Importa o backup para a planilha.
+ * Importa para a planilha um backup `.mmbak` ou um JSON do formato de troca
+ * (`src/exchange/`), já convertidos para o domínio.
  *
  * Só ACRESCENTA: o que já existe (mesmo ID) é deixado como está, porque a
  * pessoa pode ter editado a linha à mão e reimportar não pode desfazer isso.
@@ -42,7 +54,7 @@ export class ImportConflictError extends Error {
  */
 export async function importBackup(
   ctx: SheetsContext,
-  backup: MmbakBackup,
+  backup: ImportSource,
   options: { dryRun?: boolean } = {},
 ): Promise<ImportReport> {
   const current = await readAll(ctx)
@@ -85,9 +97,12 @@ export async function importBackup(
   const updatedAt = new Date().toISOString()
 
   // Contas e categorias primeiro: lançamentos as referenciam por nome.
-  await upsertRows(ctx, ACCOUNTS_SHEET, newAccounts.map((a) => ({ id: a.id, cells: encodeAccount(a, catalog.accounts) })))
-  await upsertRows(ctx, CATEGORIES_SHEET, newCategories.map((c) => ({ id: c.id, cells: encodeCategory(c, catalog.categories) })))
+  const archivedAccount = (id: string) => backup.archivedAccountIds?.has(id) ?? false
+  const archivedCategory = (id: string) => backup.archivedCategoryIds?.has(id) ?? false
+  const inactive = (id: string) => backup.inactiveRecurrenceIds?.has(id) ?? false
+  await upsertRows(ctx, ACCOUNTS_SHEET, newAccounts.map((a) => ({ id: a.id, cells: encodeAccount(a, catalog.accounts, archivedAccount(a.id)) })))
+  await upsertRows(ctx, CATEGORIES_SHEET, newCategories.map((c) => ({ id: c.id, cells: encodeCategory(c, catalog.categories, archivedCategory(c.id)) })))
   await upsertRows(ctx, TRANSACTIONS_SHEET, newTransactions.map((t) => ({ id: t.id, cells: encodeTransaction(t, catalog, { updatedAt }) })))
-  await upsertRows(ctx, RECURRENCES_SHEET, newRecurrences.map((r) => ({ id: r.id, cells: encodeRecurrence(r, catalog, { updatedAt }) })))
+  await upsertRows(ctx, RECURRENCES_SHEET, newRecurrences.map((r) => ({ id: r.id, cells: encodeRecurrence(r, catalog, { updatedAt, inactive: inactive(r.id) }) })))
   return report
 }

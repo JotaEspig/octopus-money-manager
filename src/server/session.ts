@@ -1,0 +1,53 @@
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto'
+
+/**
+ * Sessão do usuário num cookie `httpOnly` CRIPTOGRAFADO (AES-256-GCM).
+ *
+ * Não há banco: o refresh token do Google vive só no navegador de quem entrou,
+ * cifrado com `MONEY_SESSION_SECRET`. Assim o mesmo servidor atende várias
+ * pessoas (e pode ser hospedado) sem guardar segredo de ninguém em disco.
+ * O GCM autentica: cookie adulterado é rejeitado, não decifrado errado.
+ */
+
+export interface Session {
+  /** Refresh token do Google (offline access). */
+  refreshToken: string
+  email: string
+  /** Planilha escolhida; ausente até a pessoa escolher ou criar uma. */
+  spreadsheetId?: string
+}
+
+export const SESSION_COOKIE = 'mm_session'
+/** Cookie de curta duração do `state` do OAuth (contra CSRF no callback). */
+export const STATE_COOKIE = 'mm_oauth_state'
+export const SESSION_MAX_AGE = 60 * 60 * 24 * 180
+
+const VERSION = 'v1'
+
+function key(secret: string): Buffer {
+  return createHash('sha256').update(secret).digest()
+}
+
+export function sealSession(session: Session, secret: string): string {
+  const iv = randomBytes(12)
+  const cipher = createCipheriv('aes-256-gcm', key(secret), iv)
+  const body = Buffer.concat([cipher.update(JSON.stringify(session), 'utf8'), cipher.final()])
+  return [VERSION, iv.toString('base64url'), body.toString('base64url'), cipher.getAuthTag().toString('base64url')].join('.')
+}
+
+/** `null` para cookie ausente, de outra versão, adulterado ou cifrado com outro segredo. */
+export function openSession(sealed: string | undefined, secret: string): Session | null {
+  if (!sealed) return null
+  const [version, iv, body, tag] = sealed.split('.')
+  if (version !== VERSION || !iv || !body || !tag) return null
+  try {
+    const decipher = createDecipheriv('aes-256-gcm', key(secret), Buffer.from(iv, 'base64url'))
+    decipher.setAuthTag(Buffer.from(tag, 'base64url'))
+    const json = Buffer.concat([decipher.update(Buffer.from(body, 'base64url')), decipher.final()]).toString('utf8')
+    const s = JSON.parse(json) as Partial<Session>
+    if (typeof s.refreshToken !== 'string' || typeof s.email !== 'string') return null
+    return { refreshToken: s.refreshToken, email: s.email, ...(typeof s.spreadsheetId === 'string' ? { spreadsheetId: s.spreadsheetId } : {}) }
+  } catch {
+    return null
+  }
+}

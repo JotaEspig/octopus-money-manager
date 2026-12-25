@@ -20,7 +20,7 @@ const LABELS: [keyof Pick<ImportReport, 'accounts' | 'categories' | 'transaction
   ['recurrences', 'recorrências'],
 ]
 
-/** Importar o backup `.mmbak` do celular: simula primeiro, importa só depois de confirmar. */
+/** Importar backup `.mmbak` do celular ou JSON do formato de troca: simula primeiro, importa só depois de confirmar. */
 export function ImportPanel() {
   const { reload } = useApp()
   const input = useRef<HTMLInputElement>(null)
@@ -28,6 +28,7 @@ export function ImportPanel() {
   const [preview, setPreview] = useState<Outcome | null>(null)
   const [done, setDone] = useState<Outcome | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [problems, setProblems] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
 
   const send = (f: File, dryRun: boolean) =>
@@ -38,12 +39,14 @@ export function ImportPanel() {
     setPreview(null)
     setDone(null)
     setError(null)
+    setProblems([])
     if (!f) return
     setBusy(true)
     try {
       setPreview(await send(f, true))
     } catch (e) {
       setError(e instanceof ApiError ? e.message : String(e))
+      setProblems(e instanceof ApiError ? e.problems : [])
     } finally {
       setBusy(false)
     }
@@ -69,21 +72,34 @@ export function ImportPanel() {
   const added = preview ? LABELS.reduce((n, [k]) => n + preview.report[k].added, 0) : 0
 
   return (
-    <Panel title="Importar backup do celular">
+    <Panel title="Importar">
       <p className="mb-4 text-sm text-ink-muted">
-        Escolha o arquivo <code className="rounded bg-surface-sunken px-1">.mmbak</code> gerado pelo Money Manager. Só é <strong>acrescentado</strong> o que ainda não está na planilha; o que já existe (mesmo ID) não é alterado, então suas edições ficam.
+        Escolha um backup <code className="rounded bg-surface-sunken px-1">.mmbak</code> do Money Manager do celular ou um arquivo <code className="rounded bg-surface-sunken px-1">.json</code> exportado daqui (ou gerado no formato de troca). Só é <strong>acrescentado</strong> o que ainda não está na planilha; o que já existe (mesmo ID) não é alterado, então suas edições ficam.
       </p>
 
       <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-border px-4 py-3 text-sm font-medium hover:bg-surface-sunken/60">
         <FileUp size={16} className="text-ink-muted" />
-        <span className="min-w-0 truncate">{file ? file.name : 'Escolher arquivo .mmbak…'}</span>
-        <input ref={input} type="file" accept=".mmbak" className="sr-only" onChange={(e) => void pick(e.target.files?.[0] ?? null)} />
+        <span className="min-w-0 truncate">{file ? file.name : 'Escolher arquivo .mmbak ou .json…'}</span>
+        <input ref={input} type="file" accept=".mmbak,.json,application/json" className="sr-only" onChange={(e) => void pick(e.target.files?.[0] ?? null)} />
       </label>
 
-      {busy ? <p className="mt-3 text-sm text-ink-muted" role="status">{preview ? 'Importando…' : 'Lendo o backup…'}</p> : null}
+      {busy ? <p className="mt-3 text-sm text-ink-muted" role="status">{preview ? 'Importando…' : 'Lendo e conferindo o arquivo…'}</p> : null}
       {error ? (
         <div className="mt-3">
-          <Banner tone="error">{error}</Banner>
+          <Banner tone="error">
+            {problems.length > 0 ? (
+              <>
+                <strong className="block">O arquivo foi recusado; nada foi gravado.</strong>
+                <ul className="mt-1 max-h-48 list-disc overflow-auto pl-4 text-xs">
+                  {problems.map((p) => (
+                    <li key={p}>{p}</li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              error
+            )}
+          </Banner>
         </div>
       ) : null}
 
@@ -104,7 +120,7 @@ export function ImportPanel() {
             </Banner>
           ) : null}
           {added === 0 ? (
-            <p className="text-sm text-ink-muted">Nada novo: a planilha já tem tudo o que este backup contém.</p>
+            <p className="text-sm text-ink-muted">Nada novo: a planilha já tem tudo o que este arquivo contém.</p>
           ) : (
             <button onClick={() => void confirm()} disabled={busy} className="self-start rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-accent-ink hover:opacity-90 disabled:opacity-60">
               Importar {added} item(ns) novo(s)

@@ -1,0 +1,25 @@
+{
+  "$schema": "./octopus-money-manager.schema.json",
+  "format": "octopus-money-manager",
+  "version": 1,
+  "accounts": [
+    { "id": "conta-corrente", "name": "Conta corrente", "kind": "account", "groupName": "Bancos" },
+    { "id": "carteira", "name": "Carteira", "kind": "cash" },
+    { "id": "cartao-x", "name": "Cartão X", "kind": "credit_card", "groupName": "Cartões", "closingDay": 3, "dueDay": 10 }
+  ],
+  "categories": [
+    { "id": "salario", "name": "Salário", "type": "income" },
+    { "id": "alimentacao", "name": "Alimentação", "type": "expense" },
+    { "id": "mercado", "name": "Mercado", "type": "expense", "parentId": "alimentacao" }
+  ],
+  "transactions": [
+    { "id": "t1", "kind": "income", "date": "2026-01-05", "accountId": "conta-corrente", "categoryId": "salario", "amountCents": 500000, "description": "Salário de janeiro" },
+    { "id": "t2", "kind": "expense", "date": "2026-01-06", "accountId": "cartao-x", "categoryId": "mercado", "amountCents": 23450, "tags": ["casa"] },
+    { "id": "t3", "kind": "transfer", "date": "2026-01-10", "accountId": "conta-corrente", "toAccountId": "cartao-x", "amountCents": 23450, "description": "Pagamento da fatura" },
+    { "id": "t4", "kind": "expense", "date": "2026-01-15", "accountId": "cartao-x", "categoryId": "alimentacao", "amountCents": 10000, "installment": { "groupId": "compra-1", "number": 1, "total": 3 } },
+    { "id": "t5", "kind": "adjustment", "date": "2026-01-31", "accountId": "carteira", "amountCents": -1500, "description": "Acerto do saldo" }
+  ],
+  "recurrences": [
+    { "id": "aluguel", "kind": "expense", "frequency": "monthly", "accountId": "conta-corrente", "categoryId": "alimentacao", "amountCents": 150000, "description": "Aluguel", "nextDate": "2026-02-05" }
+  ]
+}

@@ -8,6 +8,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "import:check": "tsx scripts/import-check.ts",
+    "auth:login": "tsx scripts/auth-login.ts",
     "sheet:ping": "tsx scripts/sheet-ping.ts",
     "sheet:install": "tsx scripts/sheet-install.ts",
     "sheet:import": "tsx scripts/sheet-import.ts",

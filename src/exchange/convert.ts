@@ -1,0 +1,33 @@
+import type { ImportSource } from '@/sheets/import'
+import type { SheetData } from '@/sheets/repositories'
+import { EXCHANGE_FORMAT, EXCHANGE_SCHEMA_FILE, EXCHANGE_VERSION, type ExchangeDoc } from './format'
+
+/**
+ * Planilha → JSON (exportar) e JSON → domínio (importar). Sem regra de negócio:
+ * só mapeia campos. A validação de referências fica em `validate.ts`.
+ */
+
+export function toExchange(data: SheetData, exportedAt = new Date()): ExchangeDoc {
+  return {
+    $schema: `./${EXCHANGE_SCHEMA_FILE}`,
+    format: EXCHANGE_FORMAT,
+    version: EXCHANGE_VERSION,
+    exportedAt: exportedAt.toISOString(),
+    accounts: data.accounts.map((a) => ({ ...a, archived: data.archivedAccountIds.has(a.id) })),
+    categories: data.categories.map((c) => ({ ...c, archived: data.archivedCategoryIds.has(c.id) })),
+    transactions: data.transactions.map((t) => ({ ...t })),
+    recurrences: data.recurrences.map((r) => ({ ...r, active: !data.inactiveRecurrenceIds.has(r.id) })),
+  }
+}
+
+export function fromExchange(doc: ExchangeDoc): ImportSource {
+  return {
+    accounts: doc.accounts.map(({ archived: _a, ...a }) => a),
+    categories: doc.categories.map(({ archived: _a, ...c }) => c),
+    transactions: doc.transactions.map((t) => ({ ...t })),
+    recurrences: doc.recurrences.map(({ active: _a, ...r }) => r),
+    archivedAccountIds: new Set(doc.accounts.filter((a) => a.archived).map((a) => a.id)),
+    archivedCategoryIds: new Set(doc.categories.filter((c) => c.archived).map((c) => c.id)),
+    inactiveRecurrenceIds: new Set(doc.recurrences.filter((r) => !r.active).map((r) => r.id)),
+  }
+}

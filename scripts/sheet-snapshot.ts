@@ -5,10 +5,9 @@
  *
  * Converta em imagem com: pdftoppm -png -r 70 arquivo.pdf prefixo
  */
-import { readFileSync, writeFileSync } from 'node:fs'
-import { google } from 'googleapis'
-import { loadEnv } from '@/lib/env'
-import { call, createContext } from '@/sheets/client'
+import { writeFileSync } from 'node:fs'
+import { call } from '@/sheets/client'
+import { cliContext } from '@/sheets/cli-auth'
 
 const [title, out, range] = process.argv.slice(2)
 if (!title || !out) {
@@ -16,15 +15,13 @@ if (!title || !out) {
   process.exit(1)
 }
 
-const env = loadEnv()
-const ctx = createContext()
+const ctx = cliContext()
 const meta = await call(() => ctx.api.spreadsheets.get({ spreadsheetId: ctx.spreadsheetId, fields: 'sheets(properties(sheetId,title))' }))
 const gid = meta.data.sheets?.find((s) => s.properties?.title === title)?.properties?.sheetId
 if (gid === undefined || gid === null) throw new Error(`Aba "${title}" não encontrada`)
 
-const key = JSON.parse(readFileSync(env.serviceAccountPath, 'utf8')) as { client_email: string; private_key: string }
-const auth = new google.auth.JWT({ email: key.client_email, key: key.private_key, scopes: ['https://www.googleapis.com/auth/drive.readonly'] })
-const { token } = await auth.getAccessToken()
+// A exportação em PDF é do Drive; o `drive.file` do login cobre a planilha do app.
+const { token } = await ctx.auth.getAccessToken()
 
 const params = new URLSearchParams({
   format: 'pdf',
@@ -43,7 +40,7 @@ const params = new URLSearchParams({
 })
 // Sem intervalo o PDF só pega a área com dados e corta gráficos que ficam à direita.
 if (range) params.set('range', range)
-const res = await fetch(`https://docs.google.com/spreadsheets/d/${env.spreadsheetId}/export?${params}`, {
+const res = await fetch(`https://docs.google.com/spreadsheets/d/${ctx.spreadsheetId}/export?${params}`, {
   headers: { Authorization: `Bearer ${token}` },
 })
 if (!res.ok) throw new Error(`Exportação falhou: HTTP ${res.status}`)

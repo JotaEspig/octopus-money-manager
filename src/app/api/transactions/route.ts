@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { errorResponse } from '@/lib/api'
+import { withSheets } from '@/server/request'
 import { createTransactionSchema } from '@/lib/schemas'
 import { createTransactions } from '@/server/commands'
 
@@ -12,8 +13,10 @@ export const dynamic = 'force-dynamic'
  */
 export async function POST(request: NextRequest) {
   try {
-    const input = createTransactionSchema.parse(await request.json())
-    return NextResponse.json(await createTransactions(input), { status: 201 })
+    return await withSheets(async () => {
+      const input = createTransactionSchema.parse(await request.json())
+      return NextResponse.json(await createTransactions(input), { status: 201 })
+    })
   } catch (error) {
     return errorResponse(error)
   }

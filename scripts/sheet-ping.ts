@@ -1,7 +1,8 @@
-/** Confere que a service account enxerga a planilha. Não escreve nada. */
-import { call, createContext } from '@/sheets/client'
+/** Confere que o login dos scripts enxerga a planilha. Não escreve nada. */
+import { call } from '@/sheets/client'
+import { cliContext } from '@/sheets/cli-auth'
 
-const ctx = createContext()
+const ctx = cliContext()
 const res = await call(() =>
   ctx.api.spreadsheets.get({
     spreadsheetId: ctx.spreadsheetId,

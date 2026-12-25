@@ -17,3 +17,13 @@ export class ConflictError extends Error {
 export class InputError extends Error {
   override name = 'InputError'
 }
+
+/** Ninguém entrou com Google, ou o acesso foi revogado/expirou. A interface mostra o login. */
+export class AuthRequiredError extends Error {
+  override name = 'AuthRequiredError'
+}
+
+/** Entrou, mas ainda não escolheu (ou criou) a planilha. A interface mostra a escolha. */
+export class NoSpreadsheetError extends Error {
+  override name = 'NoSpreadsheetError'
+}

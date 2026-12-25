@@ -10,8 +10,10 @@
  *
  * NÃO calcula saldo, fatura nem gráfico — essas regras ficam em src/domain/ (TypeScript).
  *
- * Instalação: Extensões → Apps Script → cole este arquivo → Salvar →
- * rode `installTriggers` UMA vez e autorize. O onEdit funciona sozinho.
+ * Instalação: o APP envia este arquivo para a planilha pela Apps Script API
+ * (src/sheets/script-install.ts) ao criar/escolher a planilha — não cole à mão,
+ * senão ficam dois scripts vinculados. Depois, uma vez: menu Money Manager →
+ * "Instalar gatilho diário" e autorize. O onEdit funciona sozinho.
  *
  * ATENÇÃO: as constantes SHEETS e COLUMNS duplicam src/sheets/schema.ts (aqui não dá
  * para importar TypeScript). Um teste (apps-script/code.test.ts) falha se divergirem.

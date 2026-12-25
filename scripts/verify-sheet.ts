@@ -9,13 +9,14 @@ import { isDeepStrictEqual } from 'node:util'
 import { accountBalances } from '@/domain/balances'
 import { readMmbak } from '@/import/mmbak'
 import { formatBRL } from '@/lib/money'
-import { createContext, readValues } from '@/sheets/client'
+import { readValues } from '@/sheets/client'
+import { cliContext } from '@/sheets/cli-auth'
 import { parseSheetDate } from '@/sheets/codec'
 import { readAll } from '@/sheets/repositories'
 import { verifyViews } from '@/sheets/views-verify'
 import { TRANSACTIONS_SHEET, columnIndex, columnLetter, ref } from '@/sheets/schema'
 
-const ctx = createContext()
+const ctx = cliContext()
 const failures: string[] = []
 const check = (ok: boolean, label: string) => {
   console.log(`${ok ? 'OK ' : 'ERRO'}  ${label}`)

@@ -10,6 +10,7 @@ Mesma arquitetura do `octopus-investments-manager`.
 |---|---|
 | `src/domain/` | Regras financeiras — autoridade sobre os números |
 | `src/import/` | Leitores de fontes externas (backup `.mmbak`) |
+| `src/exchange/` | Formato de troca JSON: contrato público, validação, exportar/importar |
 | `src/sheets/` | Contrato das abas (`schema.ts`) e codec linha ↔ domínio (`codec.ts`) |
 | `src/server/` | Regras de escrita (`plan.ts`, puro) e execução (`commands.ts`, `store.ts` com cache) |
 | `src/app/` | Telas e rotas de API do app |
@@ -34,6 +35,8 @@ Ainda por construir: `mcp/`. Ideias adiadas (orçamento etc.): `docs/ideas.md`.
 | `docs/app.md` | O app: decisões, fluxo de dados, regras de escrita, conflito, telas, como ver o visual |
 | `docs/ideas.md` | Ideias discutidas e deliberadamente NÃO implementadas (orçamento) |
 | `docs/apps-script.md` | O que o script faz, instalação, duplicação com `schema.ts` |
+| `docs/exchange.md` | Formato JSON de exportação/importação e suas regras |
+| `docs/auth.md` | Login com Google, sessão, escopos, Picker, configuração no Google Cloud |
 
 ## Princípios herdados do Octopus
 
@@ -59,4 +62,5 @@ Ainda por construir: `mcp/`. Ideias adiadas (orçamento etc.): `docs/ideas.md`.
 `npm test` (domínio, importador, codec e regras de escrita, sem rede) e `npm run typecheck`.
 `npm run dev` sobe o app em 127.0.0.1:3000; `npm run ui:snapshot` tira screenshots dele.
 O que fala com o Google Sheets é verificado por `npm run verify:sheet`.
-Credenciais: `.env.local` e `secrets/` (ambos fora do git) — ver `.env.example`.
+Acesso: login com Google (OAuth, `drive.file` + `script.projects`), ver `docs/auth.md`.
+Configuração do cliente OAuth em `.env.local`; token dos scripts em `secrets/` (ambos fora do git).

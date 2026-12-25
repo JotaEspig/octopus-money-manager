@@ -1,35 +1,36 @@
-import { readFileSync } from 'node:fs'
 import { google, type sheets_v4 } from 'googleapis'
-import { SetupError, loadEnv } from '@/lib/env'
+import { SetupError } from '@/lib/env'
+import { AuthRequiredError } from '@/lib/errors'
+import type { OAuth2Client } from './auth'
 
 export type SheetsApi = sheets_v4.Sheets
 
 export interface SheetsContext {
   api: SheetsApi
   spreadsheetId: string
+  /** Credencial do usuário, reaproveitada para Drive e Apps Script. */
+  auth: OAuth2Client
 }
 
-export function createContext(): SheetsContext {
-  const env = loadEnv()
-  const key = JSON.parse(readFileSync(/*turbopackIgnore: true*/ env.serviceAccountPath, 'utf8')) as { client_email: string; private_key: string }
-  const auth = new google.auth.JWT({
-    email: key.client_email,
-    key: key.private_key,
-    scopes: ['https://www.googleapis.com/auth/spreadsheets'],
-  })
-  return { api: google.sheets({ version: 'v4', auth }), spreadsheetId: env.spreadsheetId }
+/** Contexto para UMA planilha, com a credencial de quem entrou com Google. */
+export function createContext(auth: OAuth2Client, spreadsheetId: string): SheetsContext {
+  return { api: google.sheets({ version: 'v4', auth }), spreadsheetId, auth }
 }
 
 /**
- * Traduz o erro da API em algo acionável. O caso mais comum de quem está
- * começando é esquecer de compartilhar a planilha com a service account.
+ * Traduz o erro da API em algo acionável. Com `drive.file`, 403/404 quase sempre
+ * é planilha que não foi criada pelo app nem escolhida no seletor.
  */
 export function explain(error: unknown): Error {
   const e = error as { code?: number; status?: number; message?: string }
   const status = e.code ?? e.status
+  // Refresh token revogado (a pessoa tirou o acesso na conta Google) ou expirado.
+  if (status === 401 || /invalid_grant/.test(e.message ?? '')) {
+    return new AuthRequiredError('O acesso à sua conta Google expirou ou foi revogado. Entre de novo.')
+  }
   if (status === 403 || status === 404) {
     return new SetupError(
-      'A service account não consegue abrir a planilha. Confira o MONEY_SPREADSHEET_ID e se a planilha foi compartilhada como Editor com o e-mail (client_email) da chave.',
+      'O app não tem acesso a esta planilha. Escolha-a de novo em "Trocar planilha" (o Google só libera as planilhas criadas pelo app ou escolhidas no seletor).',
     )
   }
   return error instanceof Error ? error : new Error(String(error))

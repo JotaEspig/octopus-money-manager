@@ -2,7 +2,9 @@
 
 import { ExternalLink, Repeat } from 'lucide-react'
 import { useApp } from '@/components/data-provider'
+import { ExportPanel } from '@/components/export-panel'
 import { ImportPanel } from '@/components/import-panel'
+import { ScriptPanel } from '@/components/script-panel'
 import { Banner, Money, Panel } from '@/components/ui'
 import { dateBR } from '@/lib/format'
 
@@ -51,7 +53,11 @@ export default function MorePage() {
           </Panel>
         ) : null}
 
+        <ScriptPanel />
+
         <ImportPanel />
+
+        <ExportPanel />
 
         <Panel title="Atalhos de teclado">
           <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 text-sm">

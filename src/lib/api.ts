@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server'
 import { ZodError } from 'zod'
-import { ConflictError, InputError, NotFoundError } from './errors'
+import { AuthRequiredError, ConflictError, InputError, NoSpreadsheetError, NotFoundError } from './errors'
 import { SetupError } from './env'
 import { fieldErrors } from './schemas'
 import { SchemaDriftError } from '@/sheets/bootstrap'
 import { ImportConflictError } from '@/sheets/import'
+import { ExchangeValidationError } from '@/exchange/validate'
 
 /**
  * Tradução de erro para resposta HTTP. Cada tipo de falha vira o status que
@@ -13,6 +14,12 @@ import { ImportConflictError } from '@/sheets/import'
  * não compartilhada.
  */
 export function errorResponse(error: unknown): NextResponse {
+  // `needs` diz à interface qual tela mostrar no lugar do conteúdo.
+  if (error instanceof AuthRequiredError) return NextResponse.json({ error: error.message, needs: 'login' }, { status: 401 })
+  if (error instanceof NoSpreadsheetError) return NextResponse.json({ error: error.message, needs: 'spreadsheet' }, { status: 409 })
+  if (error instanceof ExchangeValidationError) {
+    return NextResponse.json({ error: error.message, problems: error.problems }, { status: 422 })
+  }
   if (error instanceof ZodError) {
     return NextResponse.json({ error: 'Dados inválidos', fields: fieldErrors(error) }, { status: 422 })
   }

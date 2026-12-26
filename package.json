@@ -25,7 +25,8 @@
     "ui:snapshot": "tsx scripts/ui-snapshot.ts",
     "mcp": "tsx mcp/server.ts",
     "mcp:investments": "tsx mcp/investments.ts",
-    "db:generate": "drizzle-kit generate"
+    "db:generate": "drizzle-kit generate",
+    "migrate:sheets": "tsx scripts/migrate-from-sheets.ts"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",

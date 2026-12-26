@@ -21,3 +21,6 @@ coverage/
 # dado financeiro pessoal — nunca versionar
 backups/
 *.mmbak
+
+# banco local do app — dado financeiro pessoal, nunca versionar
+data/

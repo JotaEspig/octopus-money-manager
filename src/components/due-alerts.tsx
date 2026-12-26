@@ -6,7 +6,7 @@ import { useApp } from './data-provider'
 import { dueLabel, dueTone, needsAttention, useCardDues } from './due'
 import { Money, cx } from './ui'
 
-/** Faixa no topo do app: faturas vencidas, que vencem hoje ou nos próximos dias. Só no app, nunca na planilha. */
+/** Faixa no topo do app: faturas vencidas, que vencem hoje ou nos próximos dias. */
 export function DueAlerts() {
   const { setDialog } = useApp()
   const alerts = useCardDues()

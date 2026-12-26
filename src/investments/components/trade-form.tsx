@@ -563,7 +563,7 @@ export function TradeForm({ assets, contracts, onSubmitted }: TradeFormProps) {
               required
             />
           </Field>
-          <Field label="Identificador" hint="Chave na planilha. Gerado a partir do nome.">
+          <Field label="Identificador" hint="Chave do contrato. Gerada a partir do nome.">
             <Input
               value={form.contractSymbol}
               onChange={(event) => set('contractSymbol', event.target.value.toUpperCase())}

@@ -16,11 +16,12 @@ ver célula nenhuma: enxerga tools tipadas, e o cálculo mora no mesmo
 `src/investments/domain/` que a interface usa. É o que garante que os dois nunca respondam
 números diferentes para a mesma pergunta.
 
-**A credencial é a dos scripts** (`npm run auth:login -- --investimentos <ID>`,
-em `secrets/oauth-token.json`), via `cliContext('investments')`. O servidor é
-lançado pelo Claude Code de qualquer diretório, então faz `chdir` para o
-repositório antes de importar o resto — igual ao MCP de finanças. O
-`install.sh` registra o servidor como `carteira`.
+**Os dados são o banco local** (`data/octopus.db`), o mesmo do app
+(`docs/data.md`), sem login do Google. Antes de responder, põe o dia em dia
+(`ensureCaughtUp`: cotações e histórico), então o agente vê números atuais com
+o app fechado. O servidor é lançado pelo Claude Code de qualquer diretório, faz
+`chdir` para o repositório antes de importar o resto — igual ao MCP de
+finanças. O `install.sh` registra o servidor como `carteira`.
 
 ## As descrições das tools são parte do produto
 
@@ -38,8 +39,8 @@ Ao adicionar ou mudar uma tool, a descrição precisa dizer:
 ## Erro
 
 Falha de leitura devolve `isError: true` com uma mensagem que aponta o setup —
-os suspeitos são sempre planilha não compartilhada, ID errado ou config
-ausente. Não deixe o agente concluir "carteira vazia" quando o problema é acesso.
+os suspeitos são banco ainda sem usuário (entre uma vez pelo app) ou mais de
+um usuário sem `OCTOPUS_USER_EMAIL`. Não deixe o agente concluir "carteira vazia" quando o problema é acesso.
 
 ## Testar sem cliente MCP
 
@@ -54,6 +55,6 @@ printf '%s\n' \
 ## Rendimento por categoria
 
 `portfolio_evolution` expõe `byClass` e `byObjective`, calculados por
-`categoryReturns` (`src/investments/domain/performance.ts`) — a mesma conta que o Painel
-duplica em fórmula (`categoryWindowFormula`) e que `inv:verify` confere.
+`categoryReturns` (`src/investments/domain/performance.ts`) — a mesma conta da
+tela Estatísticas.
 Em reais, com proventos e câmbio; não é o `returnNative` por ativo.

@@ -9,7 +9,7 @@ import { dueInfo } from '@/domain/card'
 import { cardSummary } from '@/domain/card'
 import { accountOverview, type AccountRow } from '@/domain/reports'
 import { dateBR } from '@/lib/format'
-import { ACCOUNT_KIND_LABEL } from '@/sheets/schema'
+import { ACCOUNT_KIND_LABEL } from '@/domain/labels'
 
 /** Contas: saldos, patrimônio e, nos cartões, a fatura com o botão de pagar. */
 export default function AccountsPage() {

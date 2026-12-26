@@ -2,7 +2,7 @@
 
 O backup é um **SQLite comum** (testado: `user_version` 19). `src/import/mmbak.ts`
 abre em somente leitura (`node:sqlite`, sem dependência nativa) e devolve o
-modelo do domínio. Não escreve em planilha — isso é outra camada.
+modelo do domínio. Não grava nada — quem grava é `src/server/import-db.ts`.
 
 ## Mapa do formato
 
@@ -25,8 +25,9 @@ modelo do domínio. Não escreve em planilha — isso é outra camada.
   inexistente.
 - Lançamento `IS_DEL` é ignorado. Categoria excluída é mantida **só se** ainda
   tem lançamento (senão o histórico perderia a categoria).
-- Os `uid` originais ficam em `sourceUids` — reimportar o mesmo backup deve ser
-  idempotente na camada de planilha (próxima etapa).
+- Os `uid` originais ficam em `sourceUids` (`transaction_sources`, único por
+  usuário) — reimportar o mesmo backup não duplica (`import-db.ts` só acrescenta
+  IDs que ainda não existem, inclusive excluídos).
 
 ## Conferir contra o app
 

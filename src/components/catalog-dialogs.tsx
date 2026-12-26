@@ -4,7 +4,7 @@ import { useMemo, useState, type FormEvent } from 'react'
 import { ApiError } from '@/lib/client-api'
 import { parseMoneyInput } from '@/lib/money'
 import { accountInputSchema, categoryInputSchema, fieldErrors } from '@/lib/schemas'
-import { ACCOUNT_KIND_LABEL } from '@/sheets/schema'
+import { ACCOUNT_KIND_LABEL } from '@/domain/labels'
 import { useApp } from './data-provider'
 import { Banner, Field, Sheet, cx, inputClass, useFieldErrors } from './ui'
 
@@ -31,11 +31,6 @@ export function AccountDialog({ accountId }: { accountId?: string }) {
   const [failure, setFailure] = useState<ApiError | null>(null)
   const [saving, setSaving] = useState(false)
 
-  const usage = useMemo(
-    () => (accountId && data ? data.transactions.filter((t) => t.accountId === accountId || t.toAccountId === accountId).length : 0),
-    [accountId, data],
-  )
-  const renaming = Boolean(account) && name.trim() !== account?.name.trim()
   const linkable = (data?.accounts ?? []).filter((a) => a.id !== accountId && a.kind !== 'credit_card' && a.kind !== 'debit_card' && !archivedIds.has(a.id))
 
   async function submit(e: FormEvent) {
@@ -79,11 +74,6 @@ export function AccountDialog({ accountId }: { accountId?: string }) {
           <input name="name" className={inputClass} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoFocus />
         </Field>
 
-        {renaming && usage > 0 ? (
-          <Banner>
-            Renomear atualiza também os <strong>{usage} lançamento(s)</strong> desta conta na planilha. Pode levar alguns segundos.
-          </Banner>
-        ) : null}
 
         <Field label="Tipo" error={errors.kind}>
           <select name="kind" className={inputClass} value={kind} onChange={(e) => setKind(e.target.value as AccountKind)}>
@@ -136,7 +126,7 @@ export function AccountDialog({ accountId }: { accountId?: string }) {
 
         <Failure error={failure} />
         <button type="submit" disabled={saving} className="rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-accent-ink disabled:opacity-60">
-          {saving ? (renaming && usage > 0 ? 'Atualizando lançamentos…' : 'Salvando…') : 'Salvar'}
+          {saving ? 'Salvando…' : 'Salvar'}
         </button>
       </form>
     </Sheet>
@@ -159,12 +149,6 @@ export function CategoryDialog({ categoryId, parentId, kind: initialKind }: { ca
 
   const hasChildren = Boolean(categoryId) && (data?.categories ?? []).some((c) => c.parentId === categoryId)
   const tops = (data?.categories ?? []).filter((c) => c.type === type && c.parentId === null && c.id !== categoryId)
-  const usage = useMemo(() => {
-    if (!categoryId || !data) return 0
-    const ids = new Set([categoryId, ...data.categories.filter((c) => c.parentId === categoryId).map((c) => c.id)])
-    return data.transactions.filter((t) => t.categoryId && ids.has(t.categoryId)).length
-  }, [categoryId, data])
-  const changing = Boolean(category) && (name.trim() !== category?.name || (parent || null) !== category?.parentId)
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -193,12 +177,6 @@ export function CategoryDialog({ categoryId, parentId, kind: initialKind }: { ca
         <Field label="Nome" error={errors.name}>
           <input name="name" className={inputClass} value={name} onChange={(e) => setName(e.target.value)} maxLength={60} autoFocus />
         </Field>
-
-        {changing && usage > 0 ? (
-          <Banner>
-            Esta mudança atualiza também os <strong>{usage} lançamento(s)</strong> que usam esta categoria na planilha.
-          </Banner>
-        ) : null}
 
         <div className="grid grid-cols-2 gap-3">
           <Field label="Tipo" error={errors.type}>
@@ -241,7 +219,7 @@ export function CategoryDialog({ categoryId, parentId, kind: initialKind }: { ca
 
         <Failure error={failure} />
         <button type="submit" disabled={saving} className="rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-accent-ink disabled:opacity-60">
-          {saving ? (changing && usage > 0 ? 'Atualizando lançamentos…' : 'Salvando…') : 'Salvar'}
+          {saving ? 'Salvando…' : 'Salvar'}
         </button>
       </form>
     </Sheet>

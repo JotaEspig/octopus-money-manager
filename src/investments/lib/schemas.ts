@@ -18,7 +18,7 @@ import {
  * O mesmo schema roda nos dois lados de propósito: a interface não é uma
  * camada de conveniência sobre uma API permissiva — o que o formulário recusa,
  * a rota também recusa, e uma chamada direta por curl não consegue gravar
- * lixo na planilha.
+ * lixo no banco.
  */
 
 const isoDate = z
@@ -30,9 +30,8 @@ const isoDate = z
  *
  * Aqui uma lista de permitidos É a ferramenta certa, porque o campo tem forma
  * conhecida: `AAPL`, `PETR4`, `BRK.B`, `RF-CDB-BANCO-XP-2028`. Um ticker com
- * `=` não é um ticker digitado errado, é lixo. E este valor vira critério de
- * busca nas fórmulas da planilha — caractere estranho aqui quebra o `SUMIFS`
- * que monta a posição.
+ * `=` não é um ticker digitado errado, é lixo. E este valor vira a chave das
+ * operações e o ticker pedido às fontes de cotação.
  *
  * Para texto livre (nome, emissor, observação) a resposta é outra: neutralizar
  * na escrita, não bloquear. Ver `escapeSheetsFormula` em `sheets/repositories`.
@@ -177,3 +176,50 @@ export function fieldErrors(error: z.ZodError): Record<string, string> {
   }
   return result
 }
+
+// ---------------------------------------------------------------------------
+// Cadastro (tela Investimentos → Cadastro). Ticker/ID e classe não mudam: são
+// a chave das operações e a base do histórico por classe.
+
+export const assetUpdateSchema = z
+  .object({
+    name: z.string().trim().min(1, 'Informe o nome do ativo').max(120),
+    broker: z.string().trim().max(60).default(''),
+    objective: z.enum(OBJECTIVES, { message: 'Escolha o objetivo do ativo' }),
+    exchange: z.enum(EXCHANGES),
+  })
+
+export type AssetUpdate = z.infer<typeof assetUpdateSchema>
+
+export const contractUpdateSchema = z
+  .object({
+    name: z.string().trim().min(1, 'Informe o nome do papel').max(120),
+    issuer: z.string().trim().min(1, 'Informe o emissor').max(80),
+    indexer: z.enum(FIXED_INCOME_INDEXERS),
+    rate: z.number().positive('Taxa deve ser maior que zero'),
+    issueDate: isoDate,
+    maturity: isoDate,
+    dailyLiquidity: z.boolean(),
+    fgc: z.boolean(),
+    objective: z.enum(OBJECTIVES, { message: 'Escolha o objetivo' }),
+  })
+  .refine((c) => c.maturity > c.issueDate, { message: 'Vencimento deve ser depois da aplicação', path: ['maturity'] })
+
+export type ContractUpdate = z.infer<typeof contractUpdateSchema>
+
+const fraction = z.number().min(0, 'A meta não pode ser negativa').max(1, 'A meta vai até 100%')
+
+/** Metas em FRAÇÃO (0,4 = 40%). Soma acima de 100% é recusada. */
+export const targetsSchema = z
+  .object({
+    class: z.partialRecord(z.enum(ASSET_CLASSES), fraction),
+    objective: z.partialRecord(z.enum(OBJECTIVES), fraction),
+  })
+  .superRefine((t, ctx) => {
+    for (const key of ['class', 'objective'] as const) {
+      const sum = Object.values(t[key]).reduce<number>((s, v) => s + (v ?? 0), 0)
+      if (sum > 1.0001) ctx.addIssue({ code: 'custom', path: [key], message: `As metas somam ${(sum * 100).toFixed(1)}% (máximo 100%)` })
+    }
+  })
+
+export type TargetsInput = z.infer<typeof targetsSchema>

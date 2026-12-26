@@ -82,7 +82,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     void reload()
   }, [reload])
 
-  /** Aplica no estado local o que a API acabou de gravar (sem reler a planilha). */
+  /** Aplica no estado local o que a API acabou de gravar (sem reler tudo). */
   const applySaved = useCallback((saved: Saved) => {
     setData((d) => {
       if (!d) return d
@@ -145,7 +145,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   }, [])
 
   // Cadastro mexe em muita coisa de uma vez (renomear reescreve lançamentos): recarrega do servidor,
-  // que já atualizou o cache com o que gravou (10 ms, sem reler a planilha).
+  // que já atualizou o cache com o que gravou (sem reler tudo).
   const saveAccount = useCallback(
     async (input: AccountInput, id?: string) => {
       await api(id ? `/api/accounts/${id}` : '/api/accounts', { method: id ? 'PUT' : 'POST', body: JSON.stringify(input) })
@@ -172,7 +172,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     loading,
     month: chosenMonth ?? data?.today.slice(0, 7) ?? '',
     setMonth,
-    // Conta que sumiu da planilha deixa de filtrar, em vez de mostrar lista vazia.
+    // Conta que sumiu deixa de filtrar, em vez de mostrar lista vazia.
     accountFilter: chosenAccount && accountById.has(chosenAccount) ? chosenAccount : null,
     setAccountFilter,
     reload,

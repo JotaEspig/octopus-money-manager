@@ -180,7 +180,7 @@ export default function TransactionsPage() {
 
       {data.issues.length > 0 ? (
         <Banner>
-          {data.issues.length} linha(s) da planilha não puderam ser lidas e ficaram de fora. Veja em <strong>Mais</strong>.
+          {data.issues.length} registro(s) não puderam ser lidos e ficaram de fora. Veja em <strong>Mais</strong>.
         </Banner>
       ) : null}
 

@@ -11,7 +11,7 @@ import type {
 
 /**
  * Leitor do backup `.mmbak` do Money Manager (Realbyte) — é um SQLite comum.
- * Abre somente leitura e devolve o modelo do domínio, sem tocar em planilha.
+ * Abre somente leitura e devolve o modelo do domínio, sem gravar nada.
  *
  * Mapa do formato (validado contra um backup real, user_version 19):
  *

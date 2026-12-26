@@ -1,9 +1,9 @@
 # Regras de negócio — `src/investments/domain/`
 
-**Puro, sem I/O.** Nada aqui importa de `sheets/`, `app/` ou faz rede. É o que
-permite testar tudo sem planilha, e é por isso que este diretório é a
-**autoridade** sobre os números: a planilha calcula o mesmo por fórmula para
-funcionar no celular, mas se divergir, o certo é aqui.
+**Puro, sem I/O.** Nada aqui importa de `data/`, `src/db/`, `app/` ou faz
+rede. É o que permite testar tudo sem banco nem internet, e é por isso que este
+diretório é a **autoridade** sobre os números: telas, Visão geral e MCP leem
+daqui.
 
 Toda função nova de cálculo nasce com teste. Sem exceção — é dinheiro.
 
@@ -25,13 +25,12 @@ da B3. Trocar por 365 subestima o rendimento em ~30%. O calendário de dias úte
 sai da própria série do CDI — o BCB publica uma observação por dia útil, então
 não há tabela de feriados para manter.
 
-**IPCA+ = fator de inflação × cupom (`inflation.ts`).** O fator sai da aba
-`IPCA` (série 433 do BCB) pela convenção do VNA do Tesouro: o IPCA do mês m
+**IPCA+ = fator de inflação × cupom (`inflation.ts`).** O fator sai da série
+433 do BCB (`ipca_rates`) pela convenção do VNA do Tesouro: o IPCA do mês m
 entra por inteiro no dia 15 do mês seguinte e acumula pro-rata por dias úteis
 entre dois dias 15. Duas aproximações: dias úteis = dias de semana, e mês não
-divulgado = último IPCA realizado. O mesmo cálculo existe em `Code.gs`
-(`inflationFactor`) — é ele que grava o valor na planilha; o TypeScript é a
-especificação testada.
+divulgado = último IPCA realizado (ponto de histórico `provisional`, refeito
+quando o IPCA sai).
 
 **IR regressivo conta dias CORRIDOS**, ao contrário da marcação. E a alíquota
 vale para o resgate inteiro: cruzar de 360 para 361 dias derruba de 20% para
@@ -106,3 +105,17 @@ dinheiro e responde outra pergunta.
 - Aproximação declarada: a entrada conta como se ocorresse no começo da
   fatia e a saída no fim. Com snapshot semanal, erra por poucos dias; nos meses antigos de
   snapshot mensal, por mais.
+
+## Patrimônio em qualquer dia (`valuation.ts`)
+
+`dailyValues` calcula o patrimônio de cada dia só com o livro de operações e os
+dados de mercado — é o que substituiu o snapshot gravado pelo Apps Script
+(`docs/data.md`). A renda fixa usa um índice acumulado do CDI em vez de varrer
+a série a cada dia, e um teste confere que dá o MESMO que `markToCurve` em todos
+os dias, nos três indexadores. Desdobramentos multiplicam a quantidade a partir
+da data deles (`splitFactor`, `adjustTradesForSplits`).
+
+## Leituras extras (`insights.ts`)
+
+Fluxo mensal (compras, vendas, proventos), exposição por moeda e concentração
+nas maiores posições — usados só pela tela Estatísticas.

@@ -1,13 +1,13 @@
 # Servidor MCP (`mcp/server.ts`)
 
-Dá a um agente (Claude Code, Claude Desktop…) acesso à planilha por ferramentas
+Dá a um agente (Claude Code, Claude Desktop…) acesso às finanças (banco do app) por ferramentas
 tipadas: consultar, verificar e **gravar**.
 
-## Diferença consciente do Octopus Investments
+## Diferença consciente do MCP da carteira
 
-O MCP do Investments é somente leitura: lá, um lançamento errado contamina preço
+O MCP da carteira (`mcp/investments.ts`) é somente leitura: lá, um lançamento errado contamina preço
 médio e imposto em silêncio. Aqui a escrita é permitida porque o erro é
-**visível e reversível**: o lançamento aparece no app e na planilha, a exclusão é
+**visível e reversível**: o lançamento aparece no app, a exclusão é
 lógica, e não há cálculo derivado escondido que dependa dele por meses.
 
 As salvaguardas que tornam isso aceitável:
@@ -17,8 +17,8 @@ As salvaguardas que tornam isso aceitável:
    o formulário recusaria (conta arquivada, categoria de outro tipo, parcela em
    receita…).
 2. **Conflito.** Editar e excluir exigem `expectedUpdatedAt` (lido na consulta).
-   Se a linha mudou na planilha depois, a gravação é recusada.
-3. **Exclusão lógica.** `money_delete_transaction` só marca a linha.
+   Se o registro mudou depois (no app), a gravação é recusada.
+3. **Exclusão lógica.** `money_delete_transaction` só marca o registro.
 4. **Aprovação do cliente.** O Claude Code pede permissão a cada chamada de
    ferramenta de escrita (a não ser que você libere).
 5. **Descrições pedem confirmação** quando há ambiguidade, e tratam duplicado
@@ -53,20 +53,20 @@ informados e valida o resultado inteiro com o schema do app.
 ## Arquitetura
 
 - **Não passa pela API HTTP**: funciona com o `next dev` desligado.
-- **Credencial**: a dos scripts (`npm run auth:login -- <ID>`, em
-  `secrets/oauth-token.json`). `MONEY_SPREADSHEET_ID` no `.env.local` sobrepõe.
+- **Dados**: o banco local `data/octopus.db`, o mesmo do app (`docs/data.md`).
+  Usuário: o único do banco, ou o de `OCTOPUS_USER_EMAIL`. Não precisa de login
+  do Google.
 - O processo faz `chdir` para a raiz do projeto: o Claude Code o lança de
   qualquer diretório.
-- Cache de 30 s por processo (o mesmo `store.ts` do app). Escritas sempre leem
-  a planilha de novo; `money_check` também. Edição feita no app ou na planilha
-  aparece aqui em até 30 s nas consultas comuns.
-- Erro vira `isError: true` com mensagem acionável (sem login → `auth:login`;
+- Antes de responder, põe o dia em dia como o app (`ensureCaughtUp`:
+  recorrências vencidas, cotações): o agente vê dados atuais mesmo com o app
+  fechado. Sem cache: o que o app grava aparece aqui na hora.
+- Erro vira `isError: true` com mensagem acionável (banco sem usuário,
   conflito → reler). Nunca "sem dados" quando o problema é acesso.
 
 ## Instalar no Claude Code
 
 ```bash
-npm run auth:login -- --financas <ID> --investimentos <ID>     # uma vez
 claude mcp add -s user money-manager -- \
   "$PWD/node_modules/.bin/tsx" --tsconfig "$PWD/tsconfig.json" "$PWD/mcp/server.ts"
 ./install.sh     # o MCP da carteira (`carteira`), o agente e as skills de investimento

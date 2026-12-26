@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import type { SheetData } from '@/sheets/repositories'
+import type { FinanceData as SheetData } from '@/db/finance'
 import { fromExchange, toExchange } from './convert'
 import { exchangeJsonSchema, type ExchangeInput } from './format'
 import { ExchangeValidationError, parseExchange, validateExchange, type Existing } from './validate'
@@ -95,7 +95,7 @@ describe('formato de troca JSON', () => {
     expect(p.join('\n')).toContain('já é subcategoria')
   })
 
-  it('referência pode apontar para o que já está na planilha; nome igual com outro ID é recusado', () => {
+  it('referência pode apontar para o que já está no app; nome igual com outro ID é recusado', () => {
     const existing: Existing = { accounts: [{ id: 'old', name: 'Banco', kind: 'account' as const, groupName: '', closingDay: null, dueDay: null, linkedAccountId: null, order: 0, currency: 'BRL' }], categories: [] }
     const ok = problems(
       { format: 'octopus-money-manager', version: 1, transactions: [{ id: 't', kind: 'adjustment', date: '2026-01-01', accountId: 'old', amountCents: -10 }] },

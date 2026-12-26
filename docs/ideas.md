@@ -21,15 +21,14 @@ gastar** com o que se **gastou**, por categoria. Pelo que a
 
 ### Como seria aqui
 
-1. **Aba de dados `Orçamentos`**, editável à mão como as demais: uma linha por
-   categoria e período, com o valor planejado. Entra no contrato
-   (`src/sheets/schema.ts`) com migração (`SCHEMA_VERSION` + `migrations.ts`) e
-   no `Code.gs` (colunas duplicadas).
-2. **Aba de apresentação** (fórmulas, reconstruída pelo instalador), para o mês
-   escolhido no Painel, por categoria: orçado, gasto, saldo (ou estouro) e % consumido,
-   com cor (verde/amarelo/vermelho). O gasto reutiliza a mesma regra dos
-   relatórios (ignora `Excluído` e `Fora dos relatórios`).
-3. **Painel:** resumo ("usou 72% do orçamento do mês") e gráfico orçado × gasto.
+1. **Tabela `budgets`** no banco (`src/db/schema.ts` + `npm run db:generate`):
+   uma linha por categoria e período, com o valor planejado; entra no backup
+   (`USER_TABLES` em `src/backup/backup.ts`).
+2. **Regra pura** em `src/domain/` (com teste), por categoria no mês: orçado,
+   gasto, saldo (ou estouro) e % consumido. O gasto reutiliza a mesma regra dos
+   relatórios (ignora excluídos e `excludeFromReports`).
+3. **Tela:** resumo ("usou 72% do orçamento do mês"), barras por categoria com
+   cor (verde/amarelo/vermelho) e gráfico orçado × gasto.
 4. **Importação do backup**, se houver orçamentos nele — as tabelas são
    `BUDGET` e `BUDGET_AMOUNT`.
 

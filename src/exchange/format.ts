@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import type { AccountKind, RecurrenceFrequency, TransactionKind } from '@/domain/types'
-import { ACCOUNT_KIND_LABEL, FREQUENCY_LABEL, KIND_LABEL } from '@/sheets/schema'
+import { ACCOUNT_KIND_LABEL, FREQUENCY_LABEL, KIND_LABEL } from '@/domain/labels'
 
 /**
  * Formato de troca em JSON (`octopus-money-manager`, versão 1).
@@ -24,7 +24,7 @@ export const EXCHANGE_SCHEMA_FILE = 'octopus-money-manager.schema.json'
 
 const keys = <K extends string>(labels: Record<K, string>) => Object.keys(labels) as [K, ...K[]]
 
-/** Sem espaço e sem começar com = + - @ ' (viraria fórmula ao gravar na planilha). */
+/** Sem espaço e sem começar com = + - @ ' (viraria fórmula se o arquivo for aberto numa planilha). */
 const id = z
   .string()
   .min(1)
@@ -50,7 +50,7 @@ const text = (max: number, desc: string) => z.string().max(max).default('').desc
 export const exchangeAccountSchema = z
   .strictObject({
     id,
-    name: z.string().trim().min(1).max(100).describe('Nome da conta. Único (sem diferenciar maiúsculas/acentos): é como a planilha referencia a conta.'),
+    name: z.string().trim().min(1).max(100).describe('Nome da conta. Único (sem diferenciar maiúsculas/acentos): duas contas com o mesmo nome não se distinguem.'),
     kind: z.enum(keys<AccountKind>(ACCOUNT_KIND_LABEL)).describe('Tipo da conta.'),
     groupName: text(100, 'Grupo exibido (ex.: "Bancos", "Cartões").'),
     closingDay: z.number().int().min(1).max(31).nullable().default(null).describe('Só credit_card (obrigatório nele): dia em que a fatura fecha.'),
@@ -113,7 +113,7 @@ export const exchangeRecurrenceSchema = z
     endDate: date.nullable().default(null).describe('Última data a gerar (AAAA-MM-DD), ou null para sem fim.'),
     active: z.boolean().default(true).describe('Desativada não gera mais lançamentos.'),
   })
-  .describe('Regra de lançamento recorrente (o Apps Script da planilha gera as ocorrências).')
+  .describe('Regra de lançamento recorrente (o app gera as ocorrências vencidas).')
 
 export const exchangeSchema = z
   .strictObject({

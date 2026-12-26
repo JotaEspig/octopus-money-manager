@@ -1,6 +1,6 @@
 # Visão geral (`/visao-geral`)
 
-A única tela que lê as **duas** planilhas. É **só leitura**: lançar e editar
+A única tela que lê as **duas** áreas. É **só leitura**: lançar e editar
 acontece dentro de Finanças e de Investimentos.
 
 | Peça | Onde |
@@ -16,9 +16,9 @@ Cada número vem da autoridade do seu módulo; a Visão geral só soma:
 - **Finanças**: `accountOverview` (saldos na data de hoje) e `netWorthSeries` /
   `monthlySeries` de `src/domain/reports.ts` — os mesmos da tela Estatísticas.
 - **Investimentos**: `loadPortfolio` (`PortfolioSummary.totalBRL` e `byClass`) e
-  a aba Histórico (`readPerformanceSeries`) — os mesmos do MCP e da planilha.
+  o histórico diário do banco (`readHistory`) — os mesmos do MCP.
 
-Por isso não há `verify:*` próprio: não existe fórmula duplicada aqui.
+Não existe fórmula duplicada aqui.
 
 ## Regras
 
@@ -35,12 +35,12 @@ Por isso não há `verify:*` próprio: não existe fórmula duplicada aqui.
   dívidas), por isso difere do total.
 - **Histórico mensal (24 meses)**:
   - Finanças: projeção do ledger no fim de cada mês (`netWorthSeries`).
-  - Carteira: o ÚLTIMO snapshot da aba Histórico dentro do mês. Mês sem
-    snapshot fica `null` — não se repete o valor anterior nem se inventa zero.
-    Buraco se conserta na planilha (Carteira → Reconstruir meses faltantes).
+  - Carteira: o último ponto do histórico diário dentro do mês (`docs/data.md`).
+    Mês sem ponto fica `null` — não se repete o valor anterior nem se inventa
+    zero. Com o histórico recalculado, buraco só existe antes da 1ª operação.
   - Mês corrente: o valor de agora dos dois lados.
   - Total do mês só existe quando todos os módulos presentes têm valor.
-- **Módulo sem planilha ou que falhou** não entra no total (nem como zero) e a
-  tela diz por quê, com link para a área. A falha de uma planilha não derruba a
-  outra (`Promise.allSettled` na rota).
+- **Área sem dados ou que falhou** não entra no total (nem como zero) e a
+  tela diz por quê, com link para a área. A falha de uma não derruba a outra
+  (`Promise.allSettled` na rota).
 - **Fluxo**: receitas × despesas dos últimos 12 meses, de Finanças.

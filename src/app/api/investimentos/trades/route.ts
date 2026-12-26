@@ -1,8 +1,9 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import { readInvestments } from '@/db/investments'
+import { createTrade } from '@/investments/data/commands'
 import { errorResponse } from '@/investments/lib/api'
 import { createTradeSchema } from '@/investments/lib/schemas'
-import { investmentsSheets } from '@/server/request'
-import { appendAsset, appendContract, appendTrade, readPortfolioData } from '@/investments/sheets/repositories'
+import { currentUser } from '@/server/request'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -13,12 +14,11 @@ const DEFAULT_LIMIT = 15
 export async function GET(request: NextRequest) {
   try {
     const limit = Number(request.nextUrl.searchParams.get('limit') ?? DEFAULT_LIMIT)
-    const data = await readPortfolioData(await investmentsSheets())
-
+    const { db, userId } = await currentUser()
+    const data = await readInvestments(db, userId)
     const trades = [...data.trades]
       .sort((a, b) => b.date.localeCompare(a.date))
       .slice(0, Number.isFinite(limit) && limit > 0 ? limit : DEFAULT_LIMIT)
-
     return NextResponse.json({ trades, total: data.trades.length })
   } catch (error) {
     return errorResponse(error)
@@ -26,22 +26,14 @@ export async function GET(request: NextRequest) {
 }
 
 /**
- * Registra uma operação.
- *
- * Um ativo ou contrato ainda não cadastrado pode vir no mesmo corpo: comprar
- * algo novo é o caminho normal e não deveria exigir dois passos. O ativo é
- * criado primeiro para que a operação nunca fique órfã se a segunda escrita
- * falhar — o inverso deixaria uma operação apontando para nada.
+ * Registra uma operação. Ativo ou contrato novo pode vir no mesmo corpo
+ * (comprar algo novo não deveria exigir dois passos) — tudo numa transação.
  */
 export async function POST(request: NextRequest) {
   try {
     const body = createTradeSchema.parse(await request.json())
-    const context = await investmentsSheets()
-
-    if (body.newAsset) await appendAsset(context, body.newAsset)
-    if (body.newContract) await appendContract(context, body.newContract)
-
-    const trade = await appendTrade(context, body.trade)
+    const { db, userId } = await currentUser()
+    const trade = await createTrade(db, userId, body)
     return NextResponse.json({ trade }, { status: 201 })
   } catch (error) {
     return errorResponse(error)

@@ -13,5 +13,5 @@ Comportamento está em [`docs/mcp.md`](../docs/mcp.md) (finanças) e
   `src/investments/domain/`. Campo novo em `src/investments/domain/types.ts`:
   confira se as tools precisam expô-lo.
 
-Os dois usam a credencial dos scripts (`npm run auth:login`), cada um com a
-planilha do seu módulo (`cliContext('finance' | 'investments')`).
+Os dois abrem o banco local (`getDb`), com o usuário de `localUserId`, e põem o
+dia em dia (`ensureCaughtUp`) antes de responder. Não usam login do Google.

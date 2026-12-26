@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 
 /**
  * Peças de página da área de Investimentos. O menu lateral (voltar, onde se
- * está, abrir planilha) é do `InvestmentsShell`, no layout da rota.
+ * está) é do `InvestmentsShell`, no layout da rota.
  */
 
 export function PageHeader({ title, description, action }: { title: string; description?: string; action?: ReactNode }) {

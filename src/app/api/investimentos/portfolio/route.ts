@@ -1,8 +1,9 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { ASSET_CLASSES, type AssetClass } from '@/investments/domain/types'
 import { errorResponse } from '@/investments/lib/api'
-import { investmentsSheets } from '@/server/request'
-import { loadPortfolio } from '@/investments/sheets/portfolio'
+import { currentUser } from '@/server/request'
+import { today } from '@/investments/lib/dates'
+import { loadPortfolio } from '@/investments/data/load'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -24,7 +25,9 @@ export async function GET(request: NextRequest) {
       )
     }
 
-    const { positions, summary } = await loadPortfolio(await investmentsSheets())
+    const { db, userId } = await currentUser()
+
+    const { positions, summary } = await loadPortfolio(db, userId, today())
     const filtered = requested
       ? positions.filter((position) => position.assetClass === requested)
       : positions

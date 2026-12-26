@@ -3,12 +3,12 @@
  * uma mensagem já escrita para a pessoa, não para o log.
  */
 
-/** O que foi pedido não existe (ou foi apagado na planilha). */
+/** O que foi pedido não existe (ou foi excluído). */
 export class NotFoundError extends Error {
   override name = 'NotFoundError'
 }
 
-/** A linha mudou na planilha depois que o app a leu. */
+/** O registro mudou (outra aba, o agente) depois que foi lido. */
 export class ConflictError extends Error {
   override name = 'ConflictError'
 }
@@ -23,14 +23,3 @@ export class AuthRequiredError extends Error {
   override name = 'AuthRequiredError'
 }
 
-/** Entrou, mas ainda não escolheu (ou criou) a planilha do módulo. A interface mostra a escolha. */
-export class NoSpreadsheetError extends Error {
-  override name = 'NoSpreadsheetError'
-  constructor(
-    message: string,
-    /** Módulo cuja planilha falta (`finance` ou `investments`). */
-    readonly module: 'finance' | 'investments' = 'finance',
-  ) {
-    super(message)
-  }
-}

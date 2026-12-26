@@ -15,14 +15,14 @@ export function ExportPanel() {
   return (
     <Panel title="Exportar e formato JSON">
       <p className="mb-4 text-sm text-ink-muted">
-        Baixa contas, categorias, lançamentos e recorrências num arquivo JSON, que pode ser importado em outra planilha do app.
+        Baixa contas, categorias, lançamentos e recorrências num arquivo JSON, que pode ser importado de volta no app (inclusive em outra conta).
       </p>
       <a href="/api/export" download className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-accent-ink hover:opacity-90">
         <Download size={14} /> Exportar dados (JSON)
       </a>
       {issues > 0 ? (
         <div className="mt-3">
-          <Banner>{issues} linha(s) com problema na planilha não entram na exportação. Corrija-as antes.</Banner>
+          <Banner>{issues} registro(s) com problema não entram na exportação.</Banner>
         </div>
       ) : null}
 

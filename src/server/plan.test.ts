@@ -74,7 +74,7 @@ describe('planCreate', () => {
     expect(plan.transactions.every((t) => t.excludeFromReports)).toBe(true)
   })
 
-  it('recorrência mensal: regra + 1ª ocorrência com ID <regra>_<data>_1 (o padrão do Apps Script)', () => {
+  it('recorrência mensal: regra + 1ª ocorrência com ID <regra>_<data>_1 (o mesmo da geração das recorrências)', () => {
     const plan = planCreate(parse({ repeatMonthly: true, date: '2026-01-31' }), catalog, { newId: () => 'rule-1' })
     expect(plan.transactions[0]?.id).toBe('rule-1_2026-01-31_1')
     expect(plan.transactions[0]?.recurrenceId).toBe('rule-1')
@@ -95,8 +95,8 @@ describe('planUpdate e conflito', () => {
     expect(out).toMatchObject({ date: '2026-12-02', accountId: 'wallet', amountCents: 20_00, installment: existing.installment, recurrenceId: 'r', sourceUids: ['u'] })
   })
 
-  it('CONFLITO: a linha mudou na planilha depois da leitura', () => {
-    expect(() => planUpdate('tx1', edit(), existing, 'T2-na-planilha', catalog)).toThrow(ConflictError)
+  it('CONFLITO: o registro mudou depois da leitura', () => {
+    expect(() => planUpdate('tx1', edit(), existing, 'T2-outra-gravacao', catalog)).toThrow(ConflictError)
   })
 
   it('sem carimbo esperado não checa; linha inexistente dá NotFound', () => {
@@ -147,8 +147,8 @@ describe('planUpdateRecurrence', () => {
     expect(planUpdateRecurrence(edit({ active: false }), rule, 'T1').inactive).toBe(true)
   })
 
-  it('CONFLITO se a linha mudou na planilha; NotFound se não existe', () => {
-    expect(() => planUpdateRecurrence(edit(), rule, 'T2-na-planilha')).toThrow(ConflictError)
+  it('CONFLITO se o registro mudou; NotFound se não existe', () => {
+    expect(() => planUpdateRecurrence(edit(), rule, 'T2-outra-gravacao')).toThrow(ConflictError)
     expect(() => planUpdateRecurrence(edit(), undefined, undefined)).toThrow(NotFoundError)
   })
 

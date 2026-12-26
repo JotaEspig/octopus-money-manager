@@ -14,7 +14,7 @@ export interface CardDue {
 
 /**
  * Cartões de crédito ativos e já usados, com o resumo e a situação do vencimento.
- * O destaque de vencimento existe SÓ no app: a planilha não destaca nada.
+ * O destaque de vencimento: faturas vencidas ou perto de vencer.
  */
 export function useCardDues(): CardDue[] {
   const { data, archivedIds } = useApp()

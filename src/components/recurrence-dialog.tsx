@@ -90,7 +90,7 @@ export function RecurrenceDialog({ recurrenceId }: { recurrenceId: string }) {
           <input type="checkbox" name="active" className="mt-1" checked={active} onChange={(e) => setActive(e.target.checked)} />
           <span>
             Ativa
-            <span className="block text-xs text-ink-muted">Desmarque para encerrar: o Apps Script para de gerar lançamentos. Os já gerados continuam.</span>
+            <span className="block text-xs text-ink-muted">Desmarque para encerrar: o app para de gerar lançamentos. Os já gerados continuam.</span>
           </span>
         </label>
 
@@ -106,7 +106,7 @@ export function RecurrenceDialog({ recurrenceId }: { recurrenceId: string }) {
                   setDialog(null)
                 }}
               >
-                Recarregar a planilha
+                Recarregar os dados
               </button>
             ) : null}
           </Banner>

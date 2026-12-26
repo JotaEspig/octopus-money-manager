@@ -37,7 +37,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "description": "Nome da conta. Único (sem diferenciar maiúsculas/acentos): é como a planilha referencia a conta."
+            "description": "Nome da conta. Único (sem diferenciar maiúsculas/acentos): duas contas com o mesmo nome não se distinguem."
           },
           "kind": {
             "type": "string",
@@ -484,7 +484,7 @@
           "nextDate"
         ],
         "additionalProperties": false,
-        "description": "Regra de lançamento recorrente (o Apps Script da planilha gera as ocorrências)."
+        "description": "Regra de lançamento recorrente (o app gera as ocorrências vencidas)."
       }
     }
   },

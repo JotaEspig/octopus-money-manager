@@ -5,7 +5,7 @@ import { FxError } from './fx'
 /**
  * Tradução de erro para resposta HTTP nas rotas de investimentos.
  *
- * Reaproveita a do app (login, planilha não escolhida, validação, setup) e só
+ * Reaproveita a do app (login, validação, conflito, setup) e só
  * acrescenta o que é deste módulo: a PTAX do Banco Central fora do ar é 502,
  * não culpa da requisição.
  */

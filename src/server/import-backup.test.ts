@@ -34,7 +34,7 @@ describe('assertLooksLikeBackup', () => {
 })
 
 describe('importBackupBytes', () => {
-  it('um SQLite que não é do Money Manager vira erro de entrada (422), sem tocar na planilha', async () => {
+  it('um SQLite que não é do Money Manager vira erro de entrada (422), sem tocar nos dados', async () => {
     await expect(importBackupBytes(foreignSqlite(), true)).rejects.toThrow(InputError)
     await expect(importBackupBytes(foreignSqlite(), true)).rejects.toThrow(/Não consegui ler este backup/)
   })

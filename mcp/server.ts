@@ -2,7 +2,7 @@
 /**
  * Servidor MCP do Money Manager — LEITURA E ESCRITA.
  *
- * Dá a um agente acesso à planilha por ferramentas tipadas: consultar saldos,
+ * Dá a um agente acesso às finanças (banco do app) por ferramentas tipadas: consultar saldos,
  * faturas e relatórios, verificar problemas e fazer lançamentos/edições.
  *
  * Decisões (detalhes em docs/mcp.md):
@@ -13,10 +13,11 @@
  * 2. Escreve pelas MESMAS regras do app (`plan.ts` + schemas de entrada): o
  *    agente não grava nada que o formulário recusaria.
  * 3. Edição e exclusão exigem `expectedUpdatedAt` (lido em `money_transactions`):
- *    se a linha mudou na planilha depois, a gravação é recusada (conflito).
- * 4. Exclusão é LÓGICA (a linha fica marcada na planilha) — dá para desfazer.
+ *    se o registro mudou depois (no app), a gravação é recusada (conflito).
+ * 4. Exclusão é LÓGICA (o registro fica marcado como excluído) — dá para desfazer.
  *
- * Credencial: a mesma dos scripts (`npm run auth:login`), em secrets/.
+ * Dados: o banco local `data/octopus.db` (usuário único, ou `OCTOPUS_USER_EMAIL`).
+ * Antes de responder, põe o dia em dia (recorrências, cotações), como o app.
  */
 
 import { dirname, resolve } from 'node:path'
@@ -33,20 +34,22 @@ const { SetupError } = await import('../src/lib/env')
 const { AuthRequiredError, ConflictError, InputError, NotFoundError } = await import('../src/lib/errors')
 const { fieldErrors, accountInputSchema, categoryInputSchema, createTransactionSchema, payCardSchema, updateRecurrenceSchema, updateTransactionSchema } =
   await import('../src/lib/schemas')
-const { cliContext } = await import('../src/sheets/cli-auth')
+const { getDb } = await import('../src/db/instance')
+const { localUserId } = await import('../src/server/local-user')
+const { ensureCaughtUp } = await import('../src/server/catch-up')
 const commands = await import('../src/server/commands')
 const { getData, runInScope } = await import('../src/server/store')
 const q = await import('../src/server/queries')
 
-type SheetsContext = ReturnType<typeof cliContext>
-
 const server = new McpServer({ name: 'money-manager', version: '0.1.0' })
 
-let ctx: SheetsContext | null = null
-/** Roda com a credencial dos scripts; o cache (30 s) é o mesmo do app, por processo. */
-function scoped<T>(fn: () => Promise<T>): Promise<T> {
-  ctx ??= cliContext()
-  return runInScope({ ctx, cacheKey: `mcp:${ctx.spreadsheetId}` }, fn)
+let userId: string | null = null
+/** Roda no escopo do usuário do banco local, com o dia em dia (recorrências e cotações). */
+async function scoped<T>(fn: () => Promise<T>): Promise<T> {
+  const db = await getDb()
+  userId ??= await localUserId(db)
+  await ensureCaughtUp(db, userId)
+  return runInScope({ db, userId }, fn)
 }
 
 const today = () => localDate(Date.now())
@@ -60,9 +63,9 @@ function failure(error: unknown) {
   if (error instanceof ZodError) {
     text = `Dados inválidos: ${JSON.stringify(fieldErrors(error))}`
   } else if (error instanceof ConflictError) {
-    text = `${error.message}\nO registro mudou na planilha. Leia de novo (money_transactions) para pegar o updatedAt atual e repita, se ainda fizer sentido.`
+    text = `${error.message}\nO registro mudou depois que você leu. Leia de novo (money_transactions) para pegar o updatedAt atual e repita, se ainda fizer sentido.`
   } else if (error instanceof SetupError || error instanceof AuthRequiredError) {
-    text = `Sem acesso à planilha: ${error.message}\nNo projeto, rode \`npm run auth:login -- <ID da planilha>\` (ou defina MONEY_SPREADSHEET_ID no .env.local).`
+    text = `Sem acesso aos dados: ${error.message}`
   } else if (error instanceof InputError || error instanceof NotFoundError) {
     text = error.message
   } else {
@@ -71,7 +74,7 @@ function failure(error: unknown) {
   return { content: [{ type: 'text' as const, text }], isError: true }
 }
 
-/** Envolve um handler: escopo da planilha + erro vira `isError`, nunca resposta vazia. */
+/** Envolve um handler: escopo do usuário + erro vira `isError`, nunca resposta vazia. */
 function tool<A>(fn: (args: A) => Promise<unknown>) {
   return async (args: A) => {
     try {
@@ -107,7 +110,7 @@ server.registerTool(
     description:
       'Ponto de partida. Saldo de cada conta ativa HOJE, patrimônio (ativos − dívidas), receitas/despesas do mês ' +
       'corrente e situação de cada cartão de crédito (fatura fechada em aberto, gasto em andamento, vencimento). ' +
-      'Saldos são projeção dos lançamentos até hoje: parcelas e recorrências futuras já existem na planilha mas NÃO ' +
+      'Saldos são projeção dos lançamentos até hoje: parcelas e recorrências futuras já existem nos lançamentos mas NÃO ' +
       'entram no saldo (`futureTransactions` conta quantas são). Cartão com dívida tem saldo NEGATIVO. ' +
       'dueState: overdue (vencida), today, soon (≤3 dias), upcoming, none (nada a pagar). ' +
       UNITS,
@@ -124,7 +127,7 @@ server.registerTool(
       'Cadastro completo com IDs — necessário antes de lançar ou editar (as ferramentas de escrita recebem IDs, não nomes). ' +
       'Contas com tipo, saldo de hoje e se estão arquivadas (arquivada não aceita lançamento novo). ' +
       'Categorias em dois níveis (pai › filha), separadas em despesa e receita; prefira a subcategoria mais específica ao lançar. ' +
-      'Recorrências mensais com próxima data e se estão ativas (o Apps Script da planilha gera os lançamentos todo dia). ' +
+      'Recorrências mensais com próxima data e se estão ativas (o app gera os lançamentos vencidos sempre que é aberto, e este servidor também, antes de responder). ' +
       UNITS,
     inputSchema: {},
   },
@@ -191,11 +194,11 @@ server.registerTool(
   {
     title: 'Verificar os dados',
     description:
-      'Procura o que precisa de atenção: linhas da planilha que não puderam ser lidas (com o motivo — corrija na planilha), ' +
-      'recorrências ativas com próxima data no passado (o gatilho diário do Apps Script provavelmente não está rodando), ' +
+      'Procura o que precisa de atenção: registros que não puderam ser lidos (com o motivo), ' +
+      'recorrências ativas com próxima data no passado (a recuperação ao abrir falhou), ' +
       'cartões vencidos ou vencendo, receitas/despesas sem categoria nos últimos 90 dias, possíveis duplicados ' +
       '(mesma data, conta, tipo, valor e descrição) e contas arquivadas que ainda têm saldo. ' +
-      'Duplicado é SUSPEITA: confirme com a pessoa antes de excluir. Lê a planilha de novo (sem cache). ' +
+      'Duplicado é SUSPEITA: confirme com a pessoa antes de excluir. Lê os dados de novo. ' +
       UNITS,
     inputSchema: {},
   },
@@ -207,7 +210,7 @@ server.registerTool(
 // ---------------------------------------------------------------------------
 
 const WRITE_NOTE =
-  'Grava na planilha (fonte de verdade, também editada à mão). Confirme com a pessoa valores, conta e categoria ' +
+  'Grava no banco do app (fonte de verdade). Confirme com a pessoa valores, conta e categoria ' +
   'quando houver ambiguidade. '
 
 server.registerTool(
@@ -270,7 +273,7 @@ server.registerTool(
   tool(async ({ id, expectedUpdatedAt, ...patch }) => {
     const data = await getData({ fresh: true })
     const current = data.transactions.find((t) => t.id === id)
-    if (!current) throw new NotFoundError(`Lançamento ${id} não existe (apagado na planilha?).`)
+    if (!current) throw new NotFoundError(`Lançamento ${id} não existe (excluído?).`)
     const defined = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined))
     const input = updateTransactionSchema.parse({ ...q.transactionInput(current, data.stamps.get(id) ?? ''), ...defined, expectedUpdatedAt })
     const res = await commands.updateTransaction(id, input)
@@ -284,7 +287,7 @@ server.registerTool(
     title: 'Excluir lançamento',
     description:
       WRITE_NOTE +
-      'Exclusão LÓGICA de um lançamento: a linha fica na planilha marcada como excluída (dá para desfazer lá). ' +
+      'Exclusão LÓGICA de um lançamento: o registro fica marcado como excluído. ' +
       'Numa compra parcelada, exclui só aquela parcela. Confirme com a pessoa antes.',
     inputSchema: {
       id: z.string().min(1).describe('ID do lançamento.'),

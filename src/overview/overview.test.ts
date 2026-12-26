@@ -42,7 +42,7 @@ const investments: InvestmentsInput = {
 const TODAY = '2026-12-25'
 
 describe('visão geral', () => {
-  it('soma as duas planilhas; conta investimento entra no total', () => {
+  it('soma as duas áreas; conta investimento entra no total', () => {
     const o = buildOverview(finance, investments, TODAY, 4)
     // 5000 − 300 do cartão; a despesa do dia 30 ainda não aconteceu.
     expect(o.financeCents).toBe(4700_00)
@@ -72,7 +72,7 @@ describe('visão geral', () => {
     expect(o.series[3]).toEqual({ month: '2026-12', financeCents: 4700_00, investmentsCents: 10_500_50, totalCents: 15_200_50 })
   })
 
-  it('módulo sem planilha não entra, nem como zero', () => {
+  it('módulo sem dados não entra, nem como zero', () => {
     const onlyFinance = buildOverview(finance, null, TODAY, 2)
     expect(onlyFinance.investmentsCents).toBeNull()
     expect(onlyFinance.totalCents).toBe(4700_00)

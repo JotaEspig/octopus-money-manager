@@ -3,123 +3,91 @@
 # Octopus — mapa do projeto
 
 Finanças pessoais (estilo Money Manager, da Realbyte) **e** carteira de
-investimentos num app só, com o **Google Sheets como fonte de verdade**. São
-duas planilhas no Drive da pessoa — uma por módulo — e uma interface com menu
-principal: **Visão geral** (só leitura, as duas), **Finanças** e
-**Investimentos**. O repositório `octopus-investments-manager` foi absorvido
-aqui e está arquivado.
+investimentos num app só. Os dados ficam num **banco SQLite próprio**
+(`data/octopus.db`, libSQL + Drizzle); o Google entra no login e, opcional, no
+backup no Drive. Menu principal: **Visão geral** (só leitura, as duas áreas),
+**Finanças** e **Investimentos**.
+
+Até 2026-12-26 a fonte de verdade eram duas planilhas do Google Sheets; a
+história está em `docs/plano-migracao-banco.md` e o código da época na tag git
+`ultima-versao-com-planilha`. O repositório `octopus-investments-manager` foi
+absorvido aqui e está arquivado.
 
 | Pasta | Papel |
 |---|---|
-| `src/domain/` | Regras financeiras de FINANÇAS — autoridade sobre os números |
-| `src/investments/` | Módulo de INVESTIMENTOS inteiro: `domain/`, `sheets/`, `lib/`, `components/` (cada um com `CLAUDE.md`) |
-| `src/overview/` | Visão geral: soma as duas autoridades, sem recalcular (`docs/overview.md`) |
-| `src/import/` | Leitores de fontes externas (backup `.mmbak`) |
-| `src/exchange/` | Formato de troca JSON: contrato público, validação, exportar/importar |
-| `src/sheets/` | Planilha de finanças: contrato (`schema.ts`), codec; e a infra COMPARTILHADA: `auth.ts`, `client.ts`, `cli-auth.ts`, `script-install.ts` |
-| `src/server/` | Sessão, `request.ts` (contexto por módulo), regras de escrita (`plan.ts`) e execução (`commands.ts`, `store.ts`) |
-| `src/app/` | `/` menu principal, `visao-geral/`, `financas/`, `investimentos/`, rotas de API (`api/investimentos/` é do módulo) |
-| `src/components/` | Componentes de finanças + compartilhados (`connect-screens.tsx`, `side-shell.tsx`, `charts.tsx`) |
-| `src/lib/` | Dinheiro (centavos), datas, schemas de entrada, erros, `modules.ts` |
-| `apps-script/` | `Code.gs` (finanças) e `investments/Code.gs` — instalados pelo app via API |
-| `scripts/` | `npm run import:check` etc.; `scripts/investments/` são os `inv:*` |
+| `src/domain/` | Regras de FINANÇAS — autoridade sobre os números (saldos, cartão, relatórios, recorrências) |
+| `src/investments/` | Módulo de INVESTIMENTOS: `domain/` (autoridade: preço médio, renda fixa, rentabilidade, patrimônio por dia), `data/` (leitura e escrita no banco), `lib/`, `components/` |
+| `src/overview/` | Visão geral: soma as duas autoridades, sem recalcular |
+| `src/db/` | Banco: tabelas (`schema.ts`), conexão, repositórios; migrações em `drizzle/` |
+| `src/market/` | Cotações (Yahoo, brapi), CDI/IPCA/PTAX (Banco Central), sincronização incremental |
+| `src/backup/` | Backup opcional no Google Drive |
+| `src/server/` | Sessão, `request.ts` (`currentUser`/`withData`), recuperação ao abrir (`catch-up.ts`), regras de escrita (`plan.ts`, `catalog-plan.ts`) e execução (`commands.ts`), importação (`import-db.ts`) |
+| `src/auth/` | Cliente OAuth do Google e login da linha de comando |
+| `src/import/` | Leitor do backup `.mmbak` do Money Manager |
+| `src/exchange/` | Formato de troca JSON das finanças: contrato público, validação |
+| `src/app/` | `/` menu principal, `visao-geral/`, `financas/`, `investimentos/`, rotas de API |
+| `src/components/` | Componentes de finanças + compartilhados (`connect-screens.tsx`, `side-shell.tsx`, `charts.tsx`, `drive-card.tsx`) |
+| `src/lib/` | Dinheiro (centavos), datas, schemas de entrada, erros, rótulos das áreas |
+| `scripts/` | `import:check`, `auth:login`, `ui:snapshot` |
 | `mcp/` | `server.ts` (finanças, lê e grava) e `investments.ts` (carteira, só leitura) |
 | `.claude/` | Agente `consultor-investimentos` e skills (fonte; `./install.sh` instala) |
 | `docs/` | Regras de negócio, por assunto; `docs/investments/` para o módulo |
 
-`src/sheets/` também tem `bootstrap.ts` (instalador), `repositories.ts`
-(leitura/gravação por ID), `import.ts`, `migrations.ts` e `connect.ts`.
-As abas de APRESENTAÇÃO de finanças (Painel, Fluxo mensal, Por categoria,
-Saldos, Faturas) são `views.ts` (layout + fórmulas), `views-install.ts` e
-`views-verify.ts`.
-
-Ideias adiadas (orçamento etc.): `docs/ideas.md`.
-
 | Arquivo | Assunto |
 |---|---|
-| `docs/app.md` | Menu principal e áreas; o app de finanças: decisões, fluxo de dados, escrita, conflito, telas, como ver o visual |
-| `docs/overview.md` | Visão geral: o que soma, de onde vem cada número, meses sem dado |
-| `docs/auth.md` | Login com Google, sessão (uma planilha por módulo), escopos, Picker, CLI |
+| `docs/data.md` | **O banco**: regras de schema/migração, projeções, recuperação ao abrir, mercado, backup |
+| `docs/app.md` | Menu principal e áreas; o app de finanças: decisões, fluxo, escrita, conflito, telas, como ver o visual |
+| `docs/overview.md` | Visão geral: o que soma, de onde vem cada número |
+| `docs/auth.md` | Login com Google, sessão, escopos, Drive incremental, CLI |
 | `docs/domain.md` | Finanças: saldos, cartão e fatura, parcelas, transferências |
 | `docs/import.md` | Formato do `.mmbak` e como conferir |
-| `docs/sheets.md` | Contrato da planilha de finanças, armadilhas do Sheets, edição manual |
+| `docs/exchange.md` | Formato JSON de exportação/importação |
+| `docs/mcp.md` | Servidores MCP |
 | `docs/ideas.md` | Ideias discutidas e deliberadamente NÃO implementadas (orçamento) |
-| `docs/apps-script.md` | O script de finanças, instalação, duplicação com `schema.ts` |
-| `docs/mcp.md` | Servidores MCP: ferramentas, regras de escrita, instalação |
-| `docs/exchange.md` | Formato JSON de exportação/importação e suas regras |
-| `docs/investments/*.md` | Investimentos: `domain` (preço médio, renda fixa, IR, XIRR), `sheets` (dialeto de fórmula), `apps-script`, `app`, `lib`, `scripts`, `mcp` |
+| `docs/plano-migracao-banco.md` | Registro da decisão e das fases da saída das planilhas (concluída) |
+| `docs/investments/*.md` | Investimentos: `domain` (preço médio, renda fixa, IR, XIRR, patrimônio por dia), `app`, `lib`, `mcp` |
 
-## Princípios (valem para os dois módulos)
+## Princípios
 
-- A planilha guarda histórico que **não pode ser recriada**: mudança de schema
-  exige `SCHEMA_VERSION` + migração; nunca sugira reset para resolver versão.
-- Abas de DADOS (o código escreve) ≠ abas de APRESENTAÇÃO (fórmula, reconstruídas).
-- Ledger é append-mostly; saldo, fatura e posição são **projeções**.
+- **Mudança no banco = migração versionada.** Editou `src/db/schema.ts`, rode
+  `npm run db:generate` e versione o arquivo novo em `drizzle/`.
+  `src/db/schema.test.ts` falha se o schema andar sem migração. Migração
+  commitada não se edita; corrige-se com outra. Nunca sugira apagar o banco
+  para resolver versão — ele guarda anos de lançamentos e aportes.
+- Ledger é append-mostly; **saldo, fatura, posição e histórico do patrimônio
+  são projeções** (o histórico diário é cache recalculável).
+- Identidade por **ID**; exclusão **lógica**; **conflito otimista** por
+  `updated_at` (app e MCP gravam no mesmo banco).
+- Os números vêm do domínio (`src/domain/`, `src/investments/domain/`) — tela,
+  Visão geral e MCP nunca calculam por conta própria. Regra nova = função pura
+  com teste.
+- Nada roda com o app fechado: a **recuperação ao abrir** (`ensureCaughtUp`) põe
+  recorrências, cotações e histórico em dia. Algo retroativo suja o histórico
+  a partir da data dele (`markHistoryDirty`).
 
-## Finanças: o que muda por a planilha também ser editada à mão
+## Pedidos comuns
 
-1. Identidade por **ID**, nunca por número de linha (o usuário ordena e insere).
-2. Apps Script `onEdit` preenche `id` e `atualizado_em` de linha nova.
-3. Concorrência otimista por `atualizado_em` antes de gravar.
-4. Exclusão lógica, para app e planilha não discordarem sobre linha apagada.
+| Pedido | Onde |
+|---|---|
+| Campo novo num registro | `src/db/schema.ts` + `npm run db:generate` → repositório em `src/db/` → tipo do domínio → schema de entrada (`src/lib/schemas.ts` ou `src/investments/lib/schemas.ts`) → tela; se for dado do usuário, conferir `USER_TABLES` em `src/backup/backup.ts` |
+| Tabela nova do usuário | Idem, com `user_id` e chave `(user_id, id)`; entra em `USER_TABLES` do backup |
+| Novo tipo de ativo | `src/investments/domain/types.ts` → `src/investments/lib/schemas.ts` → `src/market/tickers.ts` (se tiver bolsa nova) → `mcp/investments.ts` |
+| Nova regra de cálculo | `src/domain/` ou `src/investments/domain/`, com teste |
+| Número novo em Estatísticas | Função pura no domínio → `src/investments/data/stats.ts` → `stats-view.tsx` |
+| Nova fonte de cotação | `src/market/` (parser testado com resposta gravada em `fixtures/`) → `sync.ts` |
+| Nova ferramenta para o agente | `mcp/server.ts` (finanças) ou `mcp/investments.ts` (só leitura) |
 
 ## Convenção de commit
 
 `tipo(escopo opcional): mensagem` — tipos `feat`, `fix`, `refactor`, `docs`,
 `test`, `chore`; mensagem em português, minúscula, sem ponto final.
 
-## Investimentos: mudanças no schema da planilha
+## Testes e execução
 
-Regra de funcionamento do versionamento, vale sempre. A planilha de
-investimentos guarda anos de histórico de aportes e **não pode ser recriada**.
-`npm run inv:reset` existe para recomeçar por vontade própria — nunca como
-solução para diferença de versão.
-
-Antes de mexer em `src/investments/sheets/schema.ts`, pergunte: **isto muda a
-posição ou o significado de uma coluna nas abas de DADOS?** (`Operações`,
-`Ativos`, `Contratos RF`, `Cotações`, `CDI`, `Histórico`, `Config`)
-
-| Resposta | O que fazer |
-|---|---|
-| Não — só aba de apresentação, Painel ou fórmula | Nada. O instalador reconstrói essas abas inteiras. |
-| Sim, mas é coluna nova **no fim** | Suba `SCHEMA_VERSION`, registre a migração com `touchesData: false`. |
-| Sim: renomear, remover, reordenar, inserir no meio, mudar formato | Suba `SCHEMA_VERSION` **e** registre migração com `touchesData: true`. |
-
-Toda versão ganha entrada em `src/investments/sheets/migrations.ts`, inclusive
-as aditivas; cada migração transforma só da versão imediatamente anterior;
-nunca pule número. Use as primitivas existentes (`insertColumn`,
-`deleteColumn`, `moveColumn`, `renameSheet`, `transformColumn`).
-
-Três defesas já existem — não as contorne: teste falha se `SCHEMA_VERSION`
-subir sem migração; `inv:install` recusa com migração pendente que toca dados;
-`inv:install` recusa cabeçalho divergente nas abas de dados
-(`checkDataSheetDrift`). Se travar, registre a migração — não afrouxe a trava.
-
-Depois de mexer: `npm test`, `npm run inv:migrate`, `npm run inv:install`,
-`npm run inv:verify`. O `inv:verify` guarda a duplicação consciente entre as
-fórmulas da planilha e `src/investments/domain/`; `apps-script/investments/Code.gs`
-reimplementa a marcação na curva de `fixed-income.ts` — mexeu num, mexa no outro.
-
-`Config` dos investimentos tem linhas FIXAS (`CONFIG_FX_ROW`,
-`CONFIG_PRIVACY_ROW`): chave nova só no FIM de `CONFIG_ROWS`.
-
-### Pedidos comuns em investimentos
-
-| Pedido | Pastas que mudam (todas sob `src/investments/` salvo indicação) |
-|---|---|
-| Novo tipo de ativo | `domain/types.ts` → `lib/schemas.ts` → `sheets/schema.ts` + `styling.ts` → `apps-script/investments/Code.gs` → `mcp/investments.ts` |
-| Nova coluna numa aba de DADOS | `sheets/schema.ts` + `sheets/migrations.ts` — regra acima |
-| Novo indicador ou gráfico no Painel | `sheets/bootstrap.ts` + `sheets/styling.ts` |
-| Nova regra de cálculo | `domain/` → espelhar em `sheets/` e, se renda fixa, em `apps-script/investments/Code.gs` |
-| Novo campo no formulário de operação | `lib/schemas.ts` → `components/trade-form.tsx` → `src/app/api/investimentos/trades/` → `sheets/repositories.ts` |
-
-## Testes
-
-`npm test` (domínio, importador, codec, regras de escrita, visão geral e o
-domínio de investimentos, sem rede) e `npm run typecheck`.
-`npm run dev` sobe o app em 127.0.0.1:3000; `npm run ui:snapshot` tira screenshots dele.
-O que fala com o Google Sheets é verificado por `npm run verify:sheet` (finanças)
-e `npm run inv:verify` (investimentos).
-Acesso: login com Google (OAuth, `drive.file` + `script.projects`), ver `docs/auth.md`.
-Scripts e MCPs: `npm run auth:login -- --financas <ID> --investimentos <ID>`.
-Configuração do cliente OAuth em `.env.local`; token dos scripts em `secrets/` (ambos fora do git).
+`npm test` (sem rede: domínio, banco em memória, mercado com respostas
+gravadas, backup com Drive falso) e `npm run typecheck`.
+`npm run dev` sobe o app em 127.0.0.1:3000 (abrir o banco aplica as migrações;
+servidor aberto antes de uma migração nova precisa ser reiniciado).
+`npm run ui:snapshot` tira screenshots (precisa de `npm run auth:login` uma vez).
+Configuração do cliente OAuth em `.env.local`; banco em `data/`; token da CLI
+em `secrets/` (todos fora do git).

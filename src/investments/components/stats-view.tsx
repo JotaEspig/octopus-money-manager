@@ -5,12 +5,12 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { CATEGORY_COLORS, Donut, MultiLineChart } from '@/components/charts'
 import { Banner, Panel, Segmented, cx } from '@/components/ui'
 import { ASSET_CLASS_LABELS, OBJECTIVE_LABELS, type AssetClass, type Position } from '@/investments/domain/types'
-import type { InvestmentStats } from '@/investments/sheets/stats'
+import type { InvestmentStats } from '@/investments/data/stats'
 import { dateBR, dayMonth, monthShort } from '@/lib/format'
 import { formatBRL } from '@/lib/money'
 
 /**
- * Estatísticas da carteira: o Painel da planilha, refinado. Só apresenta — os
+ * Estatísticas da carteira (era o Painel da planilha). Só apresenta — os
  * números chegam prontos de `/api/investimentos/stats`, calculados em
  * `src/investments/domain/` (os mesmos do MCP e do `inv:verify`).
  */
@@ -202,7 +202,7 @@ function PerformancePanel({ stats }: { stats: InvestmentStats }) {
             {o.total.cagr === null ? <p className="text-[11px] text-ink-muted">O CAGR aparece com um ano de histórico. O XIRR anualiza pelos aportes e oscila muito no começo.</p> : null}
           </div>
         ) : (
-          <p className="py-6 text-center text-sm text-ink-muted">O Apps Script ainda não gravou nenhum snapshot no Histórico.</p>
+          <p className="py-6 text-center text-sm text-ink-muted">Ainda não há histórico: ele aparece depois da primeira operação com preço.</p>
         )}
       </Panel>
     </div>
@@ -338,7 +338,7 @@ function AllocationPanel({ stats }: { stats: InvestmentStats }) {
             </tbody>
           </table>
           <p className="mt-3 text-xs text-ink-muted">
-            O traço na barra é a meta (aba Config da planilha). Rendimento em reais, com proventos e câmbio, ponderado pelo tempo.
+            O traço na barra é a meta (editável em Cadastro). Rendimento em reais, com proventos e câmbio, ponderado pelo tempo.
             {!windowsDiffer && sinceLabel ? ` Histórico desde ${sinceLabel}: total, 5 anos e 12 meses ainda coincidem.` : ''}
           </p>
         </div>
@@ -747,7 +747,7 @@ export function StatsView({ stats, loading, onReload }: { stats: InvestmentStats
       <PositionsPanel stats={stats} />
 
       {stats.history.length === 0 ? (
-        <Banner>O Histórico da planilha está vazio: ative a atualização diária (menu Carteira) para os gráficos de evolução aparecerem.</Banner>
+        <Banner>O histórico ainda está vazio: ele é calculado a partir das operações assim que houver preço para elas.</Banner>
       ) : null}
     </div>
   )

@@ -1,18 +1,17 @@
-import { NextResponse, type NextRequest } from 'next/server'
-import { loadPortfolio } from '@/investments/sheets/portfolio'
-import { readPerformanceSeries } from '@/investments/sheets/repositories'
+import { NextResponse } from 'next/server'
+import { readFinance } from '@/db/finance'
+import { readHistory } from '@/db/history'
+import { loadPortfolio } from '@/investments/data/load'
 import { errorResponse } from '@/lib/api'
 import { localDate } from '@/lib/dates'
-import { NoSpreadsheetError } from '@/lib/errors'
-import { requireSession, sheetsFor, withSheets } from '@/server/request'
-import { getData } from '@/server/store'
+import { currentUser } from '@/server/request'
 import { buildOverview, type FinanceInput, type InvestmentsInput, type Overview } from '@/overview/overview'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-/** Por que um módulo ficou de fora: sem planilha escolhida, ou a leitura falhou. */
-export type ModuleStatus = { ok: true; spreadsheetUrl: string } | { ok: false; missing: boolean; error: string }
+/** Por que um módulo ficou de fora: ainda sem dados, ou a leitura falhou. */
+export type ModuleStatus = { ok: true } | { ok: false; missing: boolean; error: string }
 
 export interface OverviewResponse {
   overview: Overview
@@ -21,43 +20,35 @@ export interface OverviewResponse {
   loadedAt: string
 }
 
-const url = (id: string) => `https://docs.google.com/spreadsheets/d/${id}`
-
-function failed(error: unknown): ModuleStatus {
-  return { ok: false, missing: error instanceof NoSpreadsheetError, error: error instanceof Error ? error.message : String(error) }
-}
+const failed = (error: unknown): ModuleStatus => ({ ok: false, missing: false, error: error instanceof Error ? error.message : String(error) })
+const empty = (what: string): ModuleStatus => ({ ok: false, missing: true, error: `${what} ainda não tem dados.` })
 
 /**
- * Visão geral: lê as duas planilhas em paralelo. A falha de uma não derruba a
- * tela — o módulo some do total e a interface diz por quê. `?fresh=1` ignora o
- * cache de finanças (a carteira não tem cache).
+ * Visão geral: lê as duas áreas do banco. A falha de uma não derruba a tela —
+ * o módulo some do total e a interface diz por quê.
  */
-export async function GET(request: NextRequest) {
+export async function GET() {
   try {
-    const session = await requireSession()
-    const fresh = request.nextUrl.searchParams.get('fresh') === '1'
+    const { db, userId } = await currentUser()
+    const today = localDate(Date.now())
 
     const [finance, investments] = await Promise.allSettled([
-      withSheets(async (): Promise<FinanceInput> => {
-        const data = await getData({ fresh })
-        return { accounts: data.accounts, archivedAccountIds: data.archivedAccountIds, transactions: data.transactions }
-      }),
-      (async (): Promise<InvestmentsInput> => {
-        const ctx = sheetsFor(session, 'investments')
-        const [{ summary }, { history }] = await Promise.all([loadPortfolio(ctx), readPerformanceSeries(ctx)])
-        return { totalBRL: summary.totalBRL, byClass: summary.byClass, history }
+      (async (): Promise<FinanceInput | null> => {
+        const data = await readFinance(db, userId)
+        return data.accounts.length === 0 ? null : { accounts: data.accounts, archivedAccountIds: data.archivedAccountIds, transactions: data.transactions }
+      })(),
+      (async (): Promise<InvestmentsInput | null> => {
+        const [{ summary, data }, { history }] = await Promise.all([loadPortfolio(db, userId, today), readHistory(db, userId)])
+        return data.trades.length === 0 ? null : { totalBRL: summary.totalBRL, byClass: summary.byClass, history }
       })(),
     ])
 
+    const financeInput = finance.status === 'fulfilled' ? finance.value : null
+    const investmentsInput = investments.status === 'fulfilled' ? investments.value : null
     const body: OverviewResponse = {
-      overview: buildOverview(
-        finance.status === 'fulfilled' ? finance.value : null,
-        investments.status === 'fulfilled' ? investments.value : null,
-        localDate(Date.now()),
-      ),
-      finance: finance.status === 'fulfilled' ? { ok: true, spreadsheetUrl: url(session.spreadsheets.finance!) } : failed(finance.reason),
-      investments:
-        investments.status === 'fulfilled' ? { ok: true, spreadsheetUrl: url(session.spreadsheets.investments!) } : failed(investments.reason),
+      overview: buildOverview(financeInput, investmentsInput, today),
+      finance: finance.status === 'rejected' ? failed(finance.reason) : financeInput ? { ok: true } : empty('Finanças'),
+      investments: investments.status === 'rejected' ? failed(investments.reason) : investmentsInput ? { ok: true } : empty('Investimentos'),
       loadedAt: new Date().toISOString(),
     }
     return NextResponse.json(body)

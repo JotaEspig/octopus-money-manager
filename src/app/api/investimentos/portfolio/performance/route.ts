@@ -2,8 +2,8 @@ import { NextResponse } from 'next/server'
 import { summarizePerformance } from '@/investments/domain/returns'
 import { errorResponse } from '@/investments/lib/api'
 import { today } from '@/investments/lib/dates'
-import { investmentsSheets } from '@/server/request'
-import { loadPortfolio } from '@/investments/sheets/portfolio'
+import { currentUser } from '@/server/request'
+import { loadPortfolio } from '@/investments/data/load'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -18,7 +18,8 @@ export const dynamic = 'force-dynamic'
  */
 export async function GET() {
   try {
-    const { data, summary } = await loadPortfolio(await investmentsSheets())
+    const { db, userId } = await currentUser()
+    const { data, summary } = await loadPortfolio(db, userId, today())
     const performance = summarizePerformance(data.trades, summary.totalBRL, today())
     return NextResponse.json({ performance, summary })
   } catch (error) {

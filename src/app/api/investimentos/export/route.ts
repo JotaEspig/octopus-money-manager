@@ -1,75 +1,44 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import { EXPORT_FORMAT, EXPORT_FORMAT_VERSION, exportTables, safeFilename, toCsv } from '@/investments/data/tables'
 import { errorResponse } from '@/investments/lib/api'
 import { today } from '@/investments/lib/dates'
-import { investmentsSheets } from '@/server/request'
-import { buildExport, listExportableSheets, safeFilename, toCsv } from '@/investments/sheets/export'
+import { currentUser } from '@/server/request'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 /**
- * Exportação da planilha.
+ * Exportação dos investimentos.
  *
- *   GET /api/export                      → JSON completo (tudo)
- *   GET /api/export?format=csv&sheet=X   → uma aba em CSV
- *   GET /api/export?format=list          → nomes das abas, para o seletor
+ *   GET ?format=json (padrão)        → todas as tabelas num JSON
+ *   GET ?format=csv&sheet=<tabela>   → uma tabela em CSV
+ *   GET ?format=list                 → nomes das tabelas, para o seletor
  *
- * JSON é o formato completo: todas as abas, a carteira calculada, checksum e
- * avisos. CSV é por aba porque um CSV não comporta várias tabelas sem virar
- * um formato inventado — quem quer abrir no Excel quer uma aba de cada vez.
+ * CSV é por tabela porque um CSV não comporta várias sem virar formato inventado.
  */
 export async function GET(request: NextRequest) {
   try {
     const format = request.nextUrl.searchParams.get('format') ?? 'json'
     const requested = request.nextUrl.searchParams.get('sheet')
-    const context = await investmentsSheets()
-
-    // Só metadados: o seletor da interface não precisa pagar o dump inteiro.
-    if (format === 'list') {
-      return NextResponse.json({ sheets: await listExportableSheets(context) })
-    }
-
-    if (format !== 'json' && format !== 'csv') {
-      return NextResponse.json(
-        { error: `Formato "${format}" não existe. Use json, csv ou list.` },
-        { status: 400 },
-      )
-    }
-
-    const snapshot = await buildExport(context)
+    const { db, userId } = await currentUser()
     const stamp = today()
+    const tables = await exportTables(db, userId, stamp)
 
+    if (format === 'list') return NextResponse.json({ sheets: tables.map((t) => t.title) })
     if (format === 'csv') {
-      if (!requested) {
-        return NextResponse.json(
-          {
-            error: 'Informe qual aba exportar em CSV.',
-            available: snapshot.sheets.map((sheet) => sheet.title),
-          },
-          { status: 400 },
-        )
-      }
-
-      const sheet = snapshot.sheets.find((candidate) => candidate.title === requested)
-      if (!sheet) {
-        return NextResponse.json(
-          { error: `Aba "${requested}" não existe.`, available: snapshot.sheets.map((s) => s.title) },
-          { status: 404 },
-        )
-      }
-      if (sheet.error) {
-        return NextResponse.json({ error: `Aba "${requested}": ${sheet.error}` }, { status: 502 })
-      }
-
-      return new NextResponse(toCsv(sheet), {
+      const table = tables.find((t) => t.title === requested)
+      if (!table) return NextResponse.json({ error: `Tabela "${requested ?? ''}" não existe.`, available: tables.map((t) => t.title) }, { status: 404 })
+      return new NextResponse(toCsv(table), {
         headers: {
           'Content-Type': 'text/csv; charset=utf-8',
-          'Content-Disposition': `attachment; filename="carteira-${safeFilename(sheet.title)}-${stamp}.csv"`,
+          'Content-Disposition': `attachment; filename="carteira-${safeFilename(table.title)}-${stamp}.csv"`,
         },
       })
     }
+    if (format !== 'json') return NextResponse.json({ error: `Formato "${format}" não existe. Use json, csv ou list.` }, { status: 400 })
 
-    return new NextResponse(JSON.stringify(snapshot, null, 2), {
+    const body = { format: EXPORT_FORMAT, version: EXPORT_FORMAT_VERSION, exportedAt: new Date().toISOString(), tables }
+    return new NextResponse(JSON.stringify(body, null, 2), {
       headers: {
         'Content-Type': 'application/json; charset=utf-8',
         'Content-Disposition': `attachment; filename="carteira-${stamp}.json"`,

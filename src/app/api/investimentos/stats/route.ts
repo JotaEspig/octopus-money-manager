@@ -1,15 +1,16 @@
 import { NextResponse } from 'next/server'
+import { loadInvestmentStats } from '@/investments/data/stats'
 import { errorResponse } from '@/investments/lib/api'
-import { loadInvestmentStats } from '@/investments/sheets/stats'
-import { investmentsSheets } from '@/server/request'
+import { currentUser } from '@/server/request'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-/** Tudo da tela Estatísticas dos investimentos (`src/investments/sheets/stats.ts`). */
+/** Tudo da tela Estatísticas dos investimentos (`src/investments/data/stats.ts`). */
 export async function GET() {
   try {
-    return NextResponse.json(await loadInvestmentStats(await investmentsSheets()))
+    const { db, userId } = await currentUser()
+    return NextResponse.json(await loadInvestmentStats(db, userId))
   } catch (error) {
     return errorResponse(error)
   }

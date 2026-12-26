@@ -39,12 +39,12 @@ export async function GET(request: NextRequest) {
     const email = ticket.getPayload()?.email
     if (!email) return fail('Não consegui ler o e-mail da conta Google.')
 
-    // Mesma conta entrando de novo: mantém a planilha que já estava escolhida.
+    // Mesma conta entrando de novo: mantém as planilhas que já estavam escolhidas.
     const previous = await readSession()
     await writeSession({
       refreshToken: tokens.refresh_token,
       email,
-      ...(previous?.email === email && previous.spreadsheetId ? { spreadsheetId: previous.spreadsheetId } : {}),
+      spreadsheets: previous?.email === email ? previous.spreadsheets : {},
     })
     const res = NextResponse.redirect(`${env.appUrl}/`)
     res.cookies.delete({ name: STATE_COOKIE, path: '/api/auth' })

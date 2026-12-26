@@ -57,3 +57,12 @@ select,
 textarea {
   font-size: 16px;
 }
+
+/*
+ * "Ocultar valores" (Investimentos → Estatísticas), como o modo privacidade do
+ * Painel da planilha: valores em reais ficam borrados, percentuais continuam.
+ */
+.hide-values .money {
+  filter: blur(7px);
+  user-select: none;
+}

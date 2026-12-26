@@ -1,9 +1,17 @@
-# `mcp/` — o servidor que o agente usa
+# `mcp/` — os servidores que o agente usa
 
-Comportamento está em [`docs/mcp.md`](../docs/mcp.md). Este arquivo só mapeia.
+Comportamento está em [`docs/mcp.md`](../docs/mcp.md) (finanças) e
+[`docs/investments/mcp.md`](../docs/investments/mcp.md) (carteira). Este arquivo só mapeia.
 
-- `server.ts`: registra as ferramentas `money_*` e trata erro. Fino de propósito.
-- Consultas: `src/server/queries.ts` (puras, testadas).
-- Escrita: `src/server/commands.ts` + schemas de `src/lib/schemas.ts` — as mesmas do app.
+- `server.ts` — **money-manager**, lê e grava: ferramentas `money_*`.
+  Consultas em `src/server/queries.ts` (puras, testadas); escrita em
+  `src/server/commands.ts` + schemas de `src/lib/schemas.ts` — as mesmas do app.
+  **Nunca grave linha direto daqui.**
+- `investments.ts` — **carteira**, SOMENTE leitura: `portfolio_summary`,
+  `portfolio_positions`, `portfolio_asset`, `portfolio_trades`,
+  `portfolio_performance`, `portfolio_evolution`. Cálculo em
+  `src/investments/domain/`. Campo novo em `src/investments/domain/types.ts`:
+  confira se as tools precisam expô-lo.
 
-**Nunca grave linha direto daqui.** Escrita nova passa por `commands.ts`.
+Os dois usam a credencial dos scripts (`npm run auth:login`), cada um com a
+planilha do seu módulo (`cliContext('finance' | 'investments')`).

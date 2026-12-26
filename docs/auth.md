@@ -13,7 +13,7 @@ navegador ─► /api/* ─► withSheets: cookie → refresh token → OAuth2Cl
 ```
 
 - **Sessão** (`src/server/session.ts`): cookie `httpOnly`, AES-256-GCM com
-  `MONEY_SESSION_SECRET`, contendo refresh token, e-mail e a planilha escolhida.
+  `MONEY_SESSION_SECRET`, contendo refresh token, e-mail e a planilha de cada módulo (`spreadsheets: { finance?, investments? }`). Cookie de antes da Visão geral, com `spreadsheetId` solto, é lido como a de finanças.
   Sem banco: o servidor não guarda segredo de ninguém e pode ser hospedado.
   Trocar o segredo derruba todas as sessões (todos entram de novo).
 - **Por requisição** (`src/server/request.ts`): `withSheets` abre a sessão e
@@ -93,9 +93,17 @@ cookie passa a ser `Secure`.
 
 ## Linha de comando
 
-`npm run auth:login [-- <ID da planilha>]` faz o mesmo login num servidor local
-temporário (porta 53682) e grava o refresh token em `secrets/oauth-token.json`.
-`MONEY_SPREADSHEET_ID` no `.env.local` sobrepõe a planilha escolhida.
+`npm run auth:login [-- --financas <ID>] [--investimentos <ID>]` faz o mesmo
+login num servidor local temporário (porta 53682) e grava o refresh token e as
+planilhas em `secrets/oauth-token.json`. Módulo sem flag mantém a planilha que
+já estava lá; um ID solto (sem flag) é o de finanças, como antes.
+`MONEY_SPREADSHEET_ID` e `INVESTMENTS_SPREADSHEET_ID` no `.env.local` sobrepõem
+as escolhidas. Os MCPs (`money-manager` e `carteira`) usam essa mesma credencial.
+
+O escopo é `drive.file`: os scripts só enxergam planilhas que o app criou ou que
+foram escolhidas no Picker DELE. A planilha de investimentos de antes do login
+com Google (criada à mão e compartilhada com a service account) precisa ser
+escolhida uma vez no app — Investimentos → "Escolher do Drive".
 
 ## Pendências conhecidas
 

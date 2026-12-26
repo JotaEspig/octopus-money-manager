@@ -13,12 +13,18 @@
     "sheet:install": "tsx scripts/sheet-install.ts",
     "sheet:import": "tsx scripts/sheet-import.ts",
     "verify:sheet": "tsx scripts/verify-sheet.ts",
+    "inv:install": "tsx scripts/investments/sheet-install.ts",
+    "inv:style": "tsx scripts/investments/sheet-style.ts",
+    "inv:migrate": "tsx scripts/investments/sheet-migrate.ts",
+    "inv:reset": "tsx scripts/investments/sheet-reset.ts",
+    "inv:verify": "tsx scripts/investments/verify-sheet.ts",
     "sheet:snapshot": "tsx scripts/sheet-snapshot.ts",
     "dev": "next dev --hostname 127.0.0.1",
     "build": "next build",
     "start": "next start --hostname 127.0.0.1",
     "ui:snapshot": "tsx scripts/ui-snapshot.ts",
-    "mcp": "tsx mcp/server.ts"
+    "mcp": "tsx mcp/server.ts",
+    "mcp:investments": "tsx mcp/investments.ts"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",

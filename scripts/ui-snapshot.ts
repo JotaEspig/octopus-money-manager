@@ -44,7 +44,7 @@ try {
   if (existsSync(CLI_TOKEN_PATH)) {
     const token = readCliToken()
     const value = sealSession(
-      { refreshToken: token.refreshToken, email: token.email, ...(token.spreadsheetId ? { spreadsheetId: token.spreadsheetId } : {}) },
+      { refreshToken: token.refreshToken, email: token.email, spreadsheets: token.spreadsheets },
       loadEnv().sessionSecret,
     )
     await browser.setCookie({ name: SESSION_COOKIE, value, domain: '127.0.0.1', path: '/', httpOnly: true, sameSite: 'Lax' })

@@ -1,4 +1,5 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto'
+import { readSpreadsheets, type Spreadsheets } from '@/lib/modules'
 
 /**
  * Sessão do usuário num cookie `httpOnly` CRIPTOGRAFADO (AES-256-GCM).
@@ -13,8 +14,8 @@ export interface Session {
   /** Refresh token do Google (offline access). */
   refreshToken: string
   email: string
-  /** Planilha escolhida; ausente até a pessoa escolher ou criar uma. */
-  spreadsheetId?: string
+  /** Planilha de cada módulo (finanças, investimentos); cada uma ausente até a pessoa escolher ou criar. */
+  spreadsheets: Spreadsheets
 }
 
 export const SESSION_COOKIE = 'mm_session'
@@ -44,9 +45,10 @@ export function openSession(sealed: string | undefined, secret: string): Session
     const decipher = createDecipheriv('aes-256-gcm', key(secret), Buffer.from(iv, 'base64url'))
     decipher.setAuthTag(Buffer.from(tag, 'base64url'))
     const json = Buffer.concat([decipher.update(Buffer.from(body, 'base64url')), decipher.final()]).toString('utf8')
-    const s = JSON.parse(json) as Partial<Session>
+    const s = JSON.parse(json) as { refreshToken?: unknown; email?: unknown; spreadsheets?: unknown; spreadsheetId?: unknown }
     if (typeof s.refreshToken !== 'string' || typeof s.email !== 'string') return null
-    return { refreshToken: s.refreshToken, email: s.email, ...(typeof s.spreadsheetId === 'string' ? { spreadsheetId: s.spreadsheetId } : {}) }
+    // Cookie de antes da Visão geral tem `spreadsheetId` solto: é a de finanças.
+    return { refreshToken: s.refreshToken, email: s.email, spreadsheets: readSpreadsheets(s) }
   } catch {
     return null
   }

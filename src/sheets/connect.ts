@@ -17,8 +17,11 @@ export interface ConnectReport {
   url: string
   /** `true` se rodou o instalador (planilha nova ou ainda sem as abas do app). */
   installed: boolean
-  /** Falha do Apps Script não impede o uso do app: vira aviso na tela. */
-  script: ScriptReport | { error: string }
+  /**
+   * Falha do Apps Script não impede o uso do app: vira aviso na tela.
+   * `skipped`: o app deixou de instalar de propósito (já há um script colado à mão).
+   */
+  script: ScriptReport | { error: string } | { skipped: string }
 }
 
 export const DEFAULT_TITLE = 'Money Manager'

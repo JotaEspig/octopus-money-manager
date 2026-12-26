@@ -1,11 +1,11 @@
 /**
  * Login com Google para os scripts de linha de comando.
  *
- *   npm run auth:login [-- <ID da planilha>]
+ *   npm run auth:login [-- --financas <ID>] [--investimentos <ID>]
  *
  * Abre o navegador, recebe o código num servidor local temporário e grava o
- * refresh token em secrets/oauth-token.json. Sem ID, mantém a planilha que já
- * estava escolhida.
+ * refresh token em secrets/oauth-token.json. Módulo sem ID mantém a planilha
+ * que já estava escolhida. Um ID solto (sem flag) é o de finanças, como antes.
  *
  * Com `drive.file`, o script só enxerga planilhas criadas pelo app ou
  * escolhidas no seletor DELE — então crie/escolha a planilha pelo app antes.
@@ -15,9 +15,16 @@ import { randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { SCOPES, oauthClient } from '@/sheets/auth'
-import { CLI_PORT, CLI_REDIRECT_URI, CLI_TOKEN_PATH, readCliToken, writeCliToken } from '@/sheets/cli-auth'
+import { MODULES, MODULE_LABELS, type Spreadsheets } from '@/lib/modules'
+import { CLI_PORT, CLI_REDIRECT_URI, CLI_TOKEN_PATH, LOGIN_FLAG, SPREADSHEET_ENV, readCliToken, writeCliToken } from '@/sheets/cli-auth'
 
-const spreadsheetArg = process.argv[2]
+const args = process.argv.slice(2)
+const chosen: Spreadsheets = {}
+for (const module of MODULES) {
+  const i = args.indexOf(LOGIN_FLAG[module])
+  if (i >= 0 && args[i + 1]) chosen[module] = args[i + 1]
+}
+if (args[0] && !args[0].startsWith('--')) chosen.finance ??= args[0]
 const previous = existsSync(CLI_TOKEN_PATH) ? readCliToken() : null
 const client = oauthClient(CLI_REDIRECT_URI)
 const state = randomBytes(16).toString('base64url')
@@ -46,7 +53,14 @@ const code = await new Promise<string>((resolve, reject) => {
 const { tokens } = await client.getToken(code)
 if (!tokens.refresh_token || !tokens.id_token) throw new Error('O Google não devolveu o refresh token. Rode de novo.')
 const email = (await client.verifyIdToken({ idToken: tokens.id_token })).getPayload()?.email ?? '?'
-const spreadsheetId = spreadsheetArg ?? previous?.spreadsheetId
-writeCliToken({ refreshToken: tokens.refresh_token, email, ...(spreadsheetId ? { spreadsheetId } : {}) })
+const spreadsheets: Spreadsheets = { ...previous?.spreadsheets, ...chosen }
+writeCliToken({ refreshToken: tokens.refresh_token, email, spreadsheets })
 console.log(`Entrou como ${email}. Token gravado em ${CLI_TOKEN_PATH}.`)
-console.log(spreadsheetId ? `Planilha dos scripts: ${spreadsheetId}` : 'Nenhuma planilha escolhida: rode de novo com o ID, ou defina MONEY_SPREADSHEET_ID.')
+for (const module of MODULES) {
+  const id = spreadsheets[module]
+  console.log(
+    id
+      ? `Planilha de ${MODULE_LABELS[module]}: ${id}`
+      : `Planilha de ${MODULE_LABELS[module]}: nenhuma (rode de novo com ${LOGIN_FLAG[module]} <ID>, ou defina ${SPREADSHEET_ENV[module]}).`,
+  )
+}

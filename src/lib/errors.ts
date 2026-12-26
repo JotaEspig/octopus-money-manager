@@ -23,7 +23,14 @@ export class AuthRequiredError extends Error {
   override name = 'AuthRequiredError'
 }
 
-/** Entrou, mas ainda não escolheu (ou criou) a planilha. A interface mostra a escolha. */
+/** Entrou, mas ainda não escolheu (ou criou) a planilha do módulo. A interface mostra a escolha. */
 export class NoSpreadsheetError extends Error {
   override name = 'NoSpreadsheetError'
+  constructor(
+    message: string,
+    /** Módulo cuja planilha falta (`finance` ou `investments`). */
+    readonly module: 'finance' | 'investments' = 'finance',
+  ) {
+    super(message)
+  }
 }

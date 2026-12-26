@@ -4,8 +4,8 @@ import { accountOverview, categoryBreakdown, monthOf, monthSummary, yearSummary 
 import type { Account, Category, Recurrence, Transaction } from '@/domain/types'
 import { addDays } from '@/lib/dates'
 import type { AccountInput, CategoryInput, UpdateRecurrenceInput, UpdateTransactionInput } from '@/lib/schemas'
-import type { SheetData } from '@/sheets/repositories'
-import { normalizeLabel } from '@/sheets/schema'
+import type { FinanceData as SheetData } from '@/db/finance'
+import { normalizeLabel } from '@/domain/labels'
 
 /**
  * Consultas sobre o snapshot da planilha, no formato que um AGENTE lê bem

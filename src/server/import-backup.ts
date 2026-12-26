@@ -5,8 +5,8 @@ import { InputError } from '@/lib/errors'
 import { readMmbak } from '@/import/mmbak'
 import { fromExchange } from '@/exchange/convert'
 import { ExchangeValidationError, parseExchange, validateExchange } from '@/exchange/validate'
-import { importBackup, type ImportReport } from '@/sheets/import'
-import { getContext, getData } from './store'
+import { importIntoDb, type ImportReport } from './import-db'
+import { getData, getScope } from './store'
 
 /**
  * Importação do arquivo enviado pela interface: backup `.mmbak` ou JSON do
@@ -52,11 +52,11 @@ export async function importJsonBytes(bytes: Uint8Array, dryRun: boolean): Promi
     throw new InputError(`O arquivo não é um JSON válido: ${e instanceof Error ? e.message : String(e)}`)
   }
   const doc = parseExchange(json)
-  const current = await getData({ fresh: true })
+  const current = await getData()
   const problems = validateExchange(doc, current)
   if (problems.length > 0) throw new ExchangeValidationError(problems)
-  const report = await importBackup(getContext(), fromExchange(doc), { dryRun })
-  if (!dryRun) await getData({ fresh: true })
+  const { db, userId } = getScope()
+  const report = await importIntoDb(db, userId, fromExchange(doc), { dryRun })
   return { report, warnings: [], dryRun }
 }
 
@@ -76,8 +76,8 @@ export async function importBackupBytes(bytes: Uint8Array, dryRun: boolean): Pro
       throw new InputError(`Não consegui ler este backup: ${e instanceof Error ? e.message : String(e)}`)
     }
 
-    const report = await importBackup(getContext(), backup, { dryRun })
-    if (!dryRun) await getData({ fresh: true }) // o cache passa a refletir o que foi importado
+    const { db, userId } = getScope()
+    const report = await importIntoDb(db, userId, backup, { dryRun })
     return { report, warnings: backup.warnings.slice(0, 30), dryRun }
   } finally {
     await rm(dir, { recursive: true, force: true })

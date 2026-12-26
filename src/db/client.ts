@@ -37,7 +37,11 @@ export async function openDb(url = defaultDbUrl(), options: { migrationsFolder?:
   const client = createClient({ url, ...(options.authToken ? { authToken: options.authToken } : {}) })
   // SQLite deixa as chaves estrangeiras DESLIGADAS por padrão, por conexão.
   await client.execute('PRAGMA foreign_keys = ON')
-  if (url.startsWith('file:')) await client.execute('PRAGMA journal_mode = WAL')
+  if (url.startsWith('file:')) {
+    await client.execute('PRAGMA journal_mode = WAL')
+    // App e MCPs são processos diferentes no mesmo arquivo: espera a vez em vez de falhar.
+    await client.execute('PRAGMA busy_timeout = 5000')
+  }
   const db = drizzle(client, { schema })
   await migrate(db, { migrationsFolder: options.migrationsFolder ?? resolve(/* turbopackIgnore: true */ process.cwd(), 'drizzle') })
   return { db, client }

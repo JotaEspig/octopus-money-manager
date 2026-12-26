@@ -16,7 +16,7 @@ import { Button, Field, Select } from './form'
  */
 
 export interface ExportPanelProps {
-  /** Abas disponíveis para CSV. Vazio enquanto o setup não terminou. */
+  /** Tabelas disponíveis para CSV. */
   sheets: string[]
 }
 
@@ -37,17 +37,17 @@ export function ExportPanel({ sheets }: ExportPanelProps) {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="button" onClick={() => download('/api/investimentos/export', 'a planilha inteira')}>
+        <Button type="button" onClick={() => download('/api/investimentos/export', 'todas as tabelas')}>
           Exportar tudo (.json)
         </Button>
         <span className="text-sm text-ink-muted">
-          Todas as abas, a carteira calculada e um checksum para conferir a integridade.
+          Todas as tabelas: operações, ativos, contratos, posições e histórico.
         </span>
       </div>
 
       {sheets.length > 0 ? (
         <div className="grid items-end gap-3 border-t border-border pt-4 sm:grid-cols-[1fr_auto]">
-          <Field label="Uma aba em CSV" hint="Para abrir no Excel ou importar em outra ferramenta">
+          <Field label="Uma tabela em CSV" hint="Para abrir no Excel ou importar em outra ferramenta">
             <Select value={selected} onChange={(event) => setSheet(event.target.value)}>
               {sheets.map((title) => (
                 <option key={title} value={title}>

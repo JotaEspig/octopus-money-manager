@@ -1,6 +1,6 @@
 'use client'
 
-import { ExternalLink, LogOut, RefreshCw } from 'lucide-react'
+import { LogOut, RefreshCw } from 'lucide-react'
 import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
 import type { ModuleStatus, OverviewResponse } from '@/app/api/overview/route'
@@ -22,10 +22,10 @@ function ModuleNotice({ module, status }: { module: Module; status: ModuleStatus
   if (status.ok) return null
   return (
     <Banner tone={status.missing ? 'warning' : 'error'}>
-      <strong className="block">{MODULE_LABELS[module]} {status.missing ? 'ainda não tem planilha' : 'ficou de fora'}</strong>
+      <strong className="block">{MODULE_LABELS[module]} {status.missing ? 'ainda não tem dados' : 'ficou de fora'}</strong>
       {status.missing ? 'Os números abaixo não incluem esta área. ' : `${status.error} `}
       <Link href={MODULE_PATHS[module]} className="font-medium underline">
-        {status.missing ? 'Configurar agora' : `Abrir ${MODULE_LABELS[module]}`}
+        Abrir {MODULE_LABELS[module]}
       </Link>
     </Banner>
   )
@@ -66,29 +66,19 @@ export default function OverviewPage() {
       area="overview"
       footer={
         <>
-          {data?.finance.ok ? (
-            <a href={data.finance.spreadsheetUrl} target="_blank" rel="noreferrer" className={sideAction}>
-              <ExternalLink size={16} /> Planilha de Finanças
-            </a>
-          ) : null}
-          {data?.investments.ok ? (
-            <a href={data.investments.spreadsheetUrl} target="_blank" rel="noreferrer" className={sideAction}>
-              <ExternalLink size={16} /> Planilha de Investimentos
-            </a>
-          ) : null}
           <button onClick={() => void load(true)} disabled={loading} className={sideAction}>
             <RefreshCw size={16} className={loading ? 'animate-spin' : ''} /> Atualizar
           </button>
           <button onClick={() => void logout()} className={sideAction}>
             <LogOut size={16} /> Sair
           </button>
-          {loaded ? <p className="px-3 pt-1 text-[11px] text-ink-muted">Planilhas lidas às {loaded}</p> : null}
+          {loaded ? <p className="px-3 pt-1 text-[11px] text-ink-muted">Atualizado às {loaded}</p> : null}
         </>
       }
     >
       {!data && loading ? (
         <p className="py-32 text-center text-sm text-ink-muted" role="status">
-          Lendo as duas planilhas…
+          Carregando…
         </p>
       ) : !data || !o ? (
         <div className="mx-auto flex max-w-xl flex-col gap-3 py-24">

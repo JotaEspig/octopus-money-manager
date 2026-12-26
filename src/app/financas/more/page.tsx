@@ -1,14 +1,13 @@
 'use client'
 
-import { ExternalLink, Repeat } from 'lucide-react'
+import { Repeat } from 'lucide-react'
 import { useApp } from '@/components/data-provider'
 import { ExportPanel } from '@/components/export-panel'
 import { ImportPanel } from '@/components/import-panel'
-import { ScriptPanel } from '@/components/script-panel'
 import { Banner, Money, Panel } from '@/components/ui'
 import { dateBR } from '@/lib/format'
 
-/** Mais: planilha, atualização, linhas com problema e recorrências. */
+/** Mais: dados, importação/exportação, linhas com problema e recorrências. */
 export default function MorePage() {
   const { data, accountById, setDialog } = useApp()
   if (!data) return null
@@ -18,20 +17,12 @@ export default function MorePage() {
   return (
     <div className="grid grid-cols-2 items-start gap-5">
       <div className="flex flex-col gap-5">
-        <Panel title="Planilha">
-          <p className="mb-4 text-sm text-ink-muted">
-            A planilha é a fonte de verdade: o que você edita lá aparece aqui ao atualizar, e o que você grava aqui vai para a planilha.
+        <Panel title="Seus dados">
+          <p className="text-sm text-ink-muted">
+            Ficam no banco do app, no seu computador. Para ter cópia na nuvem, conecte o Google Drive no menu principal.
           </p>
-          <a
-            href={data.spreadsheetUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-accent-ink hover:opacity-90"
-          >
-            Abrir planilha <ExternalLink size={14} />
-          </a>
           <p className="mt-3 text-xs text-ink-muted">
-            Lida às {loaded} · {data.transactions.length} lançamentos · {data.accounts.length} contas · {data.categories.length} categorias
+            Lidos às {loaded} · {data.transactions.length} lançamentos · {data.accounts.length} contas · {data.categories.length} categorias
           </p>
         </Panel>
 
@@ -53,7 +44,6 @@ export default function MorePage() {
           </Panel>
         ) : null}
 
-        <ScriptPanel />
 
         <ImportPanel />
 

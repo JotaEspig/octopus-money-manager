@@ -16,9 +16,8 @@ import {
 import { summarizePerformance, type PerformanceSummary } from '@/investments/domain/returns'
 import { ASSET_CLASSES, OBJECTIVE_LABELS, OBJECTIVES, type AssetClass, type Objective, type PortfolioSummary, type Position } from '@/investments/domain/types'
 import { today } from '@/investments/lib/dates'
-import type { SheetsContext } from './client'
-import { loadPortfolio } from './portfolio'
-import { readPerformanceSeries } from './repositories'
+import type { Db } from '@/db/client'
+import { loadPortfolio, readPerformanceSeries } from './load'
 
 /**
  * Tudo que a tela Estatísticas dos investimentos mostra, numa leitura só.
@@ -58,9 +57,9 @@ export interface InvestmentStats {
   flows: MonthlyFlow[]
 }
 
-export async function loadInvestmentStats(context: SheetsContext): Promise<InvestmentStats> {
-  const [{ positions, summary, data }, { history, categories, cdi }] = await Promise.all([loadPortfolio(context), readPerformanceSeries(context)])
+export async function loadInvestmentStats(db: Db, userId: string): Promise<InvestmentStats> {
   const asOf = today()
+  const [{ positions, summary, data }, { history, categories, cdi }] = await Promise.all([loadPortfolio(db, userId, asOf), readPerformanceSeries(db, userId)])
   const categoryTrades = tradesByCategory(data.assets, data.contracts, data.trades)
 
   const window = performanceWindow(history)

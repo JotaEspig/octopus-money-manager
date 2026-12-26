@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import type { SheetData } from '@/sheets/repositories'
+import type { FinanceData as SheetData } from '@/db/finance'
 import { fromExchange, toExchange } from './convert'
 import { exchangeJsonSchema, type ExchangeInput } from './format'
 import { ExchangeValidationError, parseExchange, validateExchange, type Existing } from './validate'

@@ -14,7 +14,7 @@ import { execFile } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { createServer } from 'node:http'
-import { SCOPES, oauthClient } from '@/sheets/auth'
+import { SHEETS_SCOPES as SCOPES, oauthClient } from '@/sheets/auth'
 import { MODULES, MODULE_LABELS, type Spreadsheets } from '@/lib/modules'
 import { CLI_PORT, CLI_REDIRECT_URI, CLI_TOKEN_PATH, LOGIN_FLAG, SPREADSHEET_ENV, readCliToken, writeCliToken } from '@/sheets/cli-auth'
 

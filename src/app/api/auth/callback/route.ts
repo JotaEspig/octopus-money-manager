@@ -7,8 +7,6 @@ import { STATE_COOKIE } from '@/server/session'
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-const DRIVE_FILE = 'https://www.googleapis.com/auth/drive.file'
-
 /**
  * Volta do Google: troca o código pelos tokens e abre a sessão. Qualquer falha
  * volta para a página inicial com `?auth_error=`, que a tela de login mostra.
@@ -30,20 +28,18 @@ export async function GET(request: NextRequest) {
   try {
     const client = oauthClient(webRedirectUri())
     const { tokens } = await client.getToken(code)
-    // Com consentimento granular, a pessoa pode desmarcar permissões.
-    if (!tokens.scope?.split(' ').includes(DRIVE_FILE)) {
-      return fail('Sem a permissão de acesso às planilhas o app não funciona. Entre de novo e mantenha as caixas marcadas.')
-    }
     if (!tokens.refresh_token || !tokens.id_token) return fail('O Google não devolveu o acesso permanente. Tente entrar de novo.')
     const ticket = await client.verifyIdToken({ idToken: tokens.id_token, audience: env.clientId })
     const email = ticket.getPayload()?.email
-    if (!email) return fail('Não consegui ler o e-mail da conta Google.')
+    const sub = ticket.getPayload()?.sub
+    if (!email || !sub) return fail('Não consegui ler o e-mail da conta Google.')
 
-    // Mesma conta entrando de novo: mantém as planilhas que já estavam escolhidas.
+    // Mesma conta entrando de novo: mantém o que a sessão já sabia.
     const previous = await readSession()
     await writeSession({
       refreshToken: tokens.refresh_token,
       email,
+      sub,
       spreadsheets: previous?.email === email ? previous.spreadsheets : {},
     })
     const res = NextResponse.redirect(`${env.appUrl}/`)

@@ -13,7 +13,7 @@
  *    mora no mesmo `src/domain` que a interface usa.
  *
  * 2. NENHUMA TOOL ESCREVE. O agente analisa, você registra. Deixar um modelo
- *    gravar operações na planilha é um risco que nada aqui compensa — e a
+ *    gravar operações é um risco que nada aqui compensa — e a
  *    assimetria é o ponto: uma análise errada você percebe lendo, um
  *    lançamento errado contamina preço médio e imposto em silêncio.
  *
@@ -21,7 +21,7 @@
  *    agente que não sabe que preço médio segue a regra da RFB tira conclusão
  *    errada de um dado certo.
  *
- * Credencial: a mesma dos scripts (`npm run auth:login`), em secrets/.
+ * Dados: o banco local `data/octopus.db`, o mesmo do app (usuário único, ou `OCTOPUS_USER_EMAIL`).
  */
 
 import { dirname, resolve } from 'node:path'
@@ -39,16 +39,26 @@ const { netOfTax } = await import('../src/investments/domain/fixed-income')
 const { cdiBenchmarkSeries, MIN_DAYS_FOR_CAGR, categoryReturns, performanceOverview, performanceWindow, tradesByCategory } =
   await import('../src/investments/domain/performance')
 const { today } = await import('../src/investments/lib/dates')
-const { loadPortfolio } = await import('../src/investments/sheets/portfolio')
-const { readPerformanceSeries } = await import('../src/investments/sheets/repositories')
-const { cliContext } = await import('../src/sheets/cli-auth')
+const { loadPortfolio: loadPortfolioDb, readPerformanceSeries: readSeriesDb } = await import('../src/investments/data/load')
+const { getDb } = await import('../src/db/instance')
+const { localUserId } = await import('../src/server/local-user')
+const { ensureCaughtUp } = await import('../src/server/catch-up')
 
-type SheetsContext = ReturnType<typeof cliContext>
-let ctx: SheetsContext | null = null
-/** Credencial dos scripts (`npm run auth:login`), com a planilha de investimentos escolhida lá. */
-function sheets(): SheetsContext {
-  ctx ??= cliContext('investments')
-  return ctx
+let userId: string | null = null
+/** O banco local com o dia em dia (cotações, histórico) — o mesmo do app. */
+async function scope() {
+  const db = await getDb()
+  userId ??= await localUserId(db)
+  await ensureCaughtUp(db, userId)
+  return { db, userId }
+}
+async function loadPortfolio() {
+  const { db, userId } = await scope()
+  return loadPortfolioDb(db, userId, today())
+}
+async function readPerformanceSeries() {
+  const { db, userId } = await scope()
+  return readSeriesDb(db, userId)
 }
 
 const server = new McpServer({ name: 'carteira', version: '0.1.0' })
@@ -66,8 +76,8 @@ function failure(error: unknown) {
         type: 'text' as const,
         text:
           `Não foi possível ler a carteira: ${message}\n\n` +
-          'Confira o login dos scripts (`npm run auth:login -- --investimentos <ID>` no ' +
-          'repositório octopus-money-manager) e se a planilha foi criada ou escolhida pelo app.',
+          'Confira se o banco do app (data/octopus.db no repositório octopus-money-manager) ' +
+          'existe e tem os investimentos — entre uma vez pelo app ou rode npm run migrate:sheets.',
       },
     ],
     isError: true,
@@ -87,14 +97,14 @@ server.registerTool(
     title: 'Resumo da carteira',
     description:
       'Patrimônio total em reais e a alocação por classe de ativo, comparada com as metas ' +
-      'definidas na planilha. Cada classe traz `share` (fração atual), `target` (meta) e ' +
+      'definidas no app. Cada classe traz `share` (fração atual), `target` (meta) e ' +
       '`drift` (share − target, positivo quando a classe está acima da meta). Use como ponto ' +
       'de partida de qualquer análise de carteira ou decisão de rebalanceamento.',
     inputSchema: {},
   },
   async () => {
     try {
-      const { summary } = await loadPortfolio(sheets())
+      const { summary } = await loadPortfolio()
       return json(summary)
     } catch (error) {
       return failure(error)
@@ -124,7 +134,7 @@ server.registerTool(
   },
   async ({ assetClass }) => {
     try {
-      const { positions, summary } = await loadPortfolio(sheets())
+      const { positions, summary } = await loadPortfolio()
       const filtered = assetClass
         ? positions.filter((position) => position.assetClass === assetClass)
         : positions
@@ -157,7 +167,7 @@ server.registerTool(
   async ({ symbol }) => {
     try {
       const key = symbol.trim().toUpperCase()
-      const { positions, data } = await loadPortfolio(sheets())
+      const { positions, data } = await loadPortfolio()
 
       const position = positions.find((candidate) => candidate.symbol === key)
       if (!position) {
@@ -199,7 +209,7 @@ server.registerTool(
   },
   async ({ since, symbol, limit }) => {
     try {
-      const { data } = await loadPortfolio(sheets())
+      const { data } = await loadPortfolio()
       const key = symbol?.trim().toUpperCase()
 
       const trades = data.trades
@@ -231,7 +241,7 @@ server.registerTool(
   },
   async () => {
     try {
-      const { data, summary } = await loadPortfolio(sheets())
+      const { data, summary } = await loadPortfolio()
       const performance = summarizePerformance(data.trades, summary.totalBRL, today())
       return json({ performance, allocation: summary.byClass })
     } catch (error) {
@@ -245,7 +255,7 @@ server.registerTool(
   {
     title: 'Evolução da carteira contra o CDI',
     description:
-      'Os mesmos números do gráfico e do quadro de rendimento do Painel. `lastMonths` e ' +
+      'Os mesmos números da tela Estatísticas do app. `lastMonths` e ' +
       '`total` trazem a rentabilidade PONDERADA PELO TEMPO (TWR) da carteira e o CDI ' +
       'acumulado no mesmo período — é a conta que fundos e o CDI divulgam, então os dois ' +
       'percentuais se comparam lado a lado. Não é a XIRR de `portfolio_performance`: TWR ' +
@@ -261,29 +271,24 @@ server.registerTool(
       'mais cada aporte na data dele, menos vendas e proventos) aplicado 100% no CDI — ' +
       'diferença em reais do que a carteira ganhou ou perdeu contra o CDI. Tudo em reais. ' +
       'Aproximação declarada: o aporte conta como se entrasse no começo da semana em que ' +
-      'caiu; em meses antigos com snapshot mensal o erro é maior. `byClass` e `byObjective` ' +
-      'trazem o rendimento de cada classe e de cada objetivo — os números do "Rendimento %" ' +
-      'do Painel: `total` (histórico inteiro), `fiveYears` e `twelveMonths`, todos em REAIS, ' +
+      'caiu. O histórico é recalculado do livro de operações (operação retroativa já entra). `byClass` e `byObjective` ' +
+      'trazem o rendimento de cada classe e de cada objetivo: `total` (histórico inteiro), `fiveYears` e `twelveMonths`, todos em REAIS, ' +
       'com proventos e câmbio, só com os aportes da categoria. É diferente do rendimento ' +
       'por ativo de `portfolio_positions` (ganho ÷ custo na moeda do ativo): para uma ' +
       'categoria com ativos em dólar os dois divergem, e este é o que o investidor ganhou. ' +
       'Com menos histórico que a janela, `fiveYears`/`twelveMonths` repetem `total`; `null` ' +
-      'quando a categoria não tem série (objetivo ainda não reconstruído no Histórico).',
+      'quando a categoria não tem série.',
     inputSchema: {},
   },
   async () => {
     try {
-      const context = sheets()
-      const [{ data }, { history, categories, cdi }] = await Promise.all([
-        loadPortfolio(context),
-        readPerformanceSeries(context),
-      ])
+      const [{ data }, { history, categories, cdi }] = await Promise.all([loadPortfolio(), readPerformanceSeries()])
       const overview = performanceOverview(history, data.trades, cdi)
       if (!overview) {
         return json({
           overview: null,
           series: [],
-          note: 'Histórico vazio: o Apps Script ainda não gravou nenhum snapshot semanal.',
+          note: 'Histórico vazio: ainda não há operações com preço para calcular o patrimônio.',
         })
       }
       const window = performanceWindow(history)

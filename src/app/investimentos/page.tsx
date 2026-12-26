@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { ExportPanel } from '@/investments/components/export-panel'
-import Link from 'next/link'
 import { Card, PageHeader } from '@/investments/components/shell'
 import { TradeForm, type ContractOption } from '@/investments/components/trade-form'
 import { TRADE_KIND_LABELS, type Asset, type Trade } from '@/investments/domain/types'
@@ -10,10 +9,8 @@ import { TRADE_KIND_LABELS, type Asset, type Trade } from '@/investments/domain/
 /**
  * Livro-caixa: cadastrar e conferir.
  *
- * Não há dashboard aqui de propósito — o painel é a planilha. Duplicar os
- * gráficos significaria manter dois lugares que calculam a mesma coisa e
- * divergem no arredondamento; o botão "Abrir planilha" resolve melhor. (A
- * Visão geral só mostra o TOTAL da carteira, vindo de `loadPortfolio`.)
+ * Os números ficam em Estatísticas (e o total na Visão geral); esta tela é só
+ * o livro-caixa.
  */
 
 interface AssetsResponse {
@@ -39,7 +36,7 @@ export default function HomePage() {
 
       const assetsBody = await assetsResponse.json()
       if (!assetsResponse.ok) {
-        setSetupNeeded(assetsBody.error ?? 'Falha ao ler a planilha')
+        setSetupNeeded(assetsBody.error ?? 'Falha ao ler os investimentos')
         return
       }
 
@@ -53,7 +50,7 @@ export default function HomePage() {
         setTrades(body.trades)
       }
 
-      // A lista de abas vem da planilha, não do schema — e falhar aqui não
+      // A lista de tabelas para o CSV — e falhar aqui não
       // pode derrubar a tela: sem ela, só some o seletor de CSV.
       try {
         const response = await fetch('/api/investimentos/export?format=list')
@@ -76,7 +73,7 @@ export default function HomePage() {
   }, [refresh])
 
   async function undo(id: string) {
-    if (!confirm('Apagar esta operação da planilha?')) return
+    if (!confirm('Desfazer esta operação?')) return
     await fetch(`/api/investimentos/trades/${encodeURIComponent(id)}`, { method: 'DELETE' })
     await refresh()
   }
@@ -85,15 +82,8 @@ export default function HomePage() {
     return (
       <div className="mx-auto flex max-w-4xl flex-col gap-6">
         <PageHeader title="Operações" />
-        <Card title="A planilha não respondeu como esperado">
+        <Card title="Não consegui carregar os investimentos">
           <p className="text-sm text-negative">{setupNeeded}</p>
-          <p className="mt-3 text-sm text-ink-muted">
-            Abra{' '}
-            <Link href="/investimentos/planilha" className="font-medium text-accent hover:underline">
-              Planilha
-            </Link>{' '}
-            para ver o diagnóstico passo a passo.
-          </p>
         </Card>
       </div>
     )
@@ -101,7 +91,7 @@ export default function HomePage() {
 
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-6">
-      <PageHeader title="Operações" description="Cadastre e confira as operações da carteira. Os números ficam na planilha." />
+      <PageHeader title="Operações" description="Cadastre e confira as operações da carteira. Os números estão em Estatísticas." />
       <Card title="Nova operação">
         {loading ? (
           <p className="text-sm text-ink-muted">Carregando…</p>
@@ -112,7 +102,7 @@ export default function HomePage() {
 
       <Card
         title="Últimas operações"
-        description="Confira o que acabou de entrar. Desfazer apaga a linha da planilha — é para erro de digitação, não para registrar venda."
+        description="Confira o que acabou de entrar. Desfazer é para erro de digitação, não para registrar venda."
       >
         {trades.length === 0 ? (
           <p className="text-sm text-ink-muted">Nenhuma operação cadastrada ainda.</p>
@@ -145,7 +135,7 @@ export default function HomePage() {
 
       <Card
         title="Exportar"
-        description="Um arquivo com o que a planilha tem hoje — cabeçalho real, nada inventado. Serve de backup fora do Google e de porta de saída para outra ferramenta."
+        description="Um arquivo com o que o app tem hoje: operações, ativos, contratos, posições e histórico. Serve de porta de saída para outra ferramenta."
       >
         <ExportPanel sheets={exportableSheets} />
       </Card>

@@ -1,8 +1,8 @@
 'use client'
 
-import { ArrowLeftRight, ChartPie, ExternalLink, List, LogOut, MoreHorizontal, Plus, RefreshCw, Tags, Wallet } from 'lucide-react'
+import { ChartPie, List, LogOut, MoreHorizontal, Plus, RefreshCw, Tags, Wallet } from 'lucide-react'
 import { useEffect, type ReactNode } from 'react'
-import { LoginScreen, SpreadsheetScreen, disconnect, logout } from './connect-screens'
+import { LoginScreen, logout } from './connect-screens'
 import { useApp } from './data-provider'
 import { AccountDialog, CategoryDialog } from './catalog-dialogs'
 import { DueAlerts } from './due-alerts'
@@ -52,14 +52,8 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const loaded = data ? new Date(data.loadedAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : null
 
-  // Antes do conteúdo: entrar com Google e ligar uma planilha.
+  // Antes do conteúdo: entrar com Google.
   if (!data && error?.needs === 'login') return <LoginScreen />
-  if (!data && error?.needs === 'spreadsheet') return <SpreadsheetScreen module="finance" onDone={() => void reload(true)} />
-
-  const switchSpreadsheet = async () => {
-    await disconnect('finance')
-    window.location.href = '/financas'
-  }
 
   return (
     <div className="flex min-h-screen">
@@ -90,16 +84,6 @@ export function AppShell({ children }: { children: ReactNode }) {
         />
 
         <div className="mt-auto flex flex-col gap-1 text-sm">
-          {data ? (
-            <a
-              href={data.spreadsheetUrl}
-              target="_blank"
-              rel="noreferrer"
-              className={sideAction}
-            >
-              <ExternalLink size={16} /> Abrir planilha
-            </a>
-          ) : null}
           <button
             onClick={() => void reload(true)}
             disabled={loading}
@@ -107,21 +91,13 @@ export function AppShell({ children }: { children: ReactNode }) {
           >
             <RefreshCw size={16} className={loading ? 'animate-spin' : ''} /> Atualizar
           </button>
-          {data ? (
-            <button
-              onClick={() => void switchSpreadsheet()}
-              className={sideAction}
-            >
-              <ArrowLeftRight size={16} /> Trocar planilha
-            </button>
-          ) : null}
           <button
             onClick={() => void logout()}
             className={sideAction}
           >
             <LogOut size={16} /> Sair
           </button>
-          {loaded ? <p className="px-3 pt-1 text-[11px] text-ink-muted">Planilha lida às {loaded}</p> : null}
+          {loaded ? <p className="px-3 pt-1 text-[11px] text-ink-muted">Atualizado às {loaded}</p> : null}
         </div>
       </aside>
 
@@ -129,12 +105,12 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="mx-auto max-w-6xl">
           {!data && loading ? (
             <p className="py-32 text-center text-sm text-ink-muted" role="status">
-              Lendo a planilha…
+              Carregando…
             </p>
           ) : !data && error ? (
             <div className="mx-auto flex max-w-xl flex-col gap-3 py-24">
               <Banner tone="error">
-                <strong className="block">Não consegui abrir a planilha.</strong>
+                <strong className="block">Não consegui carregar os dados.</strong>
                 {error.message}
               </Banner>
               <button className="self-start rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-accent-ink" onClick={() => void reload(true)}>

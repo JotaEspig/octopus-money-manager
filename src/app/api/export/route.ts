@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { errorResponse } from '@/lib/api'
 import { localDate } from '@/lib/dates'
 import { toExchange } from '@/exchange/convert'
-import { withSheets } from '@/server/request'
+import { withData } from '@/server/request'
 import { getData } from '@/server/store'
 
 export const runtime = 'nodejs'
@@ -15,7 +15,7 @@ export const dynamic = 'force-dynamic'
  */
 export async function GET() {
   try {
-    return await withSheets(async () => {
+    return await withData(async () => {
       const doc = toExchange(await getData({ fresh: true }))
       return new NextResponse(JSON.stringify(doc, null, 2), {
         headers: {

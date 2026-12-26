@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { errorResponse } from '@/lib/api'
-import { withSheets } from '@/server/request'
+import { withData } from '@/server/request'
 import { importBackupBytes } from '@/server/import-backup'
 
 export const runtime = 'nodejs'
@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic'
  */
 export async function POST(request: NextRequest) {
   try {
-    return await withSheets(async () => {
+    return await withData(async () => {
       const bytes = new Uint8Array(await request.arrayBuffer())
       const dryRun = request.nextUrl.searchParams.get('dryRun') === '1'
       return NextResponse.json(await importBackupBytes(bytes, dryRun))

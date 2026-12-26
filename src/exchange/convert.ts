@@ -1,5 +1,5 @@
-import type { ImportSource } from '@/sheets/import'
-import type { SheetData } from '@/sheets/repositories'
+import type { FinanceData as SheetData } from '@/db/finance'
+import type { ImportSource } from '@/server/import-db'
 import { EXCHANGE_FORMAT, EXCHANGE_SCHEMA_FILE, EXCHANGE_VERSION, type ExchangeDoc } from './format'
 
 /**

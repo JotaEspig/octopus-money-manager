@@ -51,8 +51,8 @@ try {
   }
 
   await page.goto(`http://127.0.0.1:3000${route}`, { waitUntil: 'networkidle0', timeout: 60_000 })
-  // Espera os dados da planilha chegarem (a tela mostra "Lendo a planilha…" até lá).
-  await page.waitForFunction(() => !document.body.innerText.includes('Lendo a planilha'), { timeout: 60_000 })
+  // Espera os dados chegarem (a tela mostra "Carregando…" até lá).
+  await page.waitForFunction(() => !document.body.innerText.includes('Carregando…'), { timeout: 60_000 })
 
   const waitFor = flag('wait')
   if (waitFor) await page.waitForFunction((t) => document.body.innerText.includes(t), { timeout: 20_000 }, waitFor)

@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { CATEGORY_COLORS, Donut, MultiLineChart } from '@/components/charts'
 import { Banner, Panel, Segmented, cx } from '@/components/ui'
 import { ASSET_CLASS_LABELS, OBJECTIVE_LABELS, type AssetClass, type Position } from '@/investments/domain/types'
-import type { InvestmentStats } from '@/investments/sheets/stats'
+import type { InvestmentStats } from '@/investments/data/stats'
 import { dateBR, dayMonth, monthShort } from '@/lib/format'
 import { formatBRL } from '@/lib/money'
 
@@ -338,7 +338,7 @@ function AllocationPanel({ stats }: { stats: InvestmentStats }) {
             </tbody>
           </table>
           <p className="mt-3 text-xs text-ink-muted">
-            O traço na barra é a meta (aba Config da planilha). Rendimento em reais, com proventos e câmbio, ponderado pelo tempo.
+            O traço na barra é a meta (editável em Cadastro). Rendimento em reais, com proventos e câmbio, ponderado pelo tempo.
             {!windowsDiffer && sinceLabel ? ` Histórico desde ${sinceLabel}: total, 5 anos e 12 meses ainda coincidem.` : ''}
           </p>
         </div>

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Banner } from '@/components/ui'
 import { StatsView } from '@/investments/components/stats-view'
-import type { InvestmentStats } from '@/investments/sheets/stats'
+import type { InvestmentStats } from '@/investments/data/stats'
 import { ApiError, api } from '@/lib/client-api'
 
 /** Investimentos → Estatísticas. O cálculo vem pronto da rota; a tela só apresenta. */

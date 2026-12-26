@@ -2,7 +2,7 @@ import type { Account, Category, Recurrence, Transaction } from '@/domain/types'
 import { InputError, NotFoundError } from '@/lib/errors'
 import { toCents } from '@/lib/money'
 import type { AccountInput, CategoryInput } from '@/lib/schemas'
-import { ACCOUNT_KIND_LABEL, normalizeLabel } from '@/sheets/schema'
+import { ACCOUNT_KIND_LABEL, normalizeLabel } from '@/domain/labels'
 
 /**
  * Cadastro de contas e categorias — regras PURAS.

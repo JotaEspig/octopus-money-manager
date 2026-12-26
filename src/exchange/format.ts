@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import type { AccountKind, RecurrenceFrequency, TransactionKind } from '@/domain/types'
-import { ACCOUNT_KIND_LABEL, FREQUENCY_LABEL, KIND_LABEL } from '@/sheets/schema'
+import { ACCOUNT_KIND_LABEL, FREQUENCY_LABEL, KIND_LABEL } from '@/domain/labels'
 
 /**
  * Formato de troca em JSON (`octopus-money-manager`, versão 1).

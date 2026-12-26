@@ -14,6 +14,8 @@ export interface Session {
   /** Refresh token do Google (offline access). */
   refreshToken: string
   email: string
+  /** `sub` do Google — a identidade no banco. Ausente em cookies anteriores ao banco (resolvido no primeiro acesso). */
+  sub?: string
   /** Planilha de cada módulo (finanças, investimentos); cada uma ausente até a pessoa escolher ou criar. */
   spreadsheets: Spreadsheets
 }
@@ -45,10 +47,10 @@ export function openSession(sealed: string | undefined, secret: string): Session
     const decipher = createDecipheriv('aes-256-gcm', key(secret), Buffer.from(iv, 'base64url'))
     decipher.setAuthTag(Buffer.from(tag, 'base64url'))
     const json = Buffer.concat([decipher.update(Buffer.from(body, 'base64url')), decipher.final()]).toString('utf8')
-    const s = JSON.parse(json) as { refreshToken?: unknown; email?: unknown; spreadsheets?: unknown; spreadsheetId?: unknown }
+    const s = JSON.parse(json) as { refreshToken?: unknown; email?: unknown; sub?: unknown; spreadsheets?: unknown; spreadsheetId?: unknown }
     if (typeof s.refreshToken !== 'string' || typeof s.email !== 'string') return null
     // Cookie de antes da Visão geral tem `spreadsheetId` solto: é a de finanças.
-    return { refreshToken: s.refreshToken, email: s.email, spreadsheets: readSpreadsheets(s) }
+    return { refreshToken: s.refreshToken, email: s.email, ...(typeof s.sub === 'string' ? { sub: s.sub } : {}), spreadsheets: readSpreadsheets(s) }
   } catch {
     return null
   }

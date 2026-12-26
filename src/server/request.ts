@@ -5,12 +5,17 @@ import { AuthRequiredError, NoSpreadsheetError } from '@/lib/errors'
 import { MODULE_LABELS, type Module } from '@/lib/modules'
 import { authFromRefreshToken, type OAuth2Client } from '@/sheets/auth'
 import { createContext, type SheetsContext } from '@/sheets/client'
+import type { Db } from '@/db/client'
+import { ensureUser } from '@/db/finance'
+import { getDb } from '@/db/instance'
+import { ensureCaughtUp } from './catch-up'
+import { googleIdentity } from './identity'
 import { SESSION_COOKIE, SESSION_MAX_AGE, openSession, sealSession, type Session } from './session'
 import { runInScope } from './store'
 
 /**
- * Ponte entre a requisição HTTP e o acesso à planilha: lê o cookie de sessão,
- * monta a credencial do usuário e roda o handler com ela no escopo.
+ * Ponte entre a requisição HTTP e os dados: lê o cookie de sessão, descobre
+ * quem é a pessoa (`sub` do Google) e roda o handler com o banco no escopo.
  */
 
 export async function readSession(): Promise<Session | null> {
@@ -57,21 +62,47 @@ export function authFor(session: Session): OAuth2Client {
   return client
 }
 
-/** Contexto da planilha de um módulo para quem está na sessão. */
+/** Contexto da planilha de um módulo (só o importador e scripts da época da planilha usam). */
 export function sheetsFor(session: Session, module: Module): SheetsContext {
   const id = session.spreadsheets[module]
   if (!id) throw new NoSpreadsheetError(`Escolha ou crie a planilha de ${MODULE_LABELS[module]}.`, module)
   return createContext(authFor(session), id)
 }
 
-/** Roda `fn` com o contexto da planilha de FINANÇAS do usuário da requisição (cache em `store.ts`). */
-export async function withSheets<T>(fn: () => Promise<T>): Promise<T> {
-  const session = await requireSession()
-  const ctx = sheetsFor(session, 'finance')
-  return runInScope({ ctx, cacheKey: `${session.email}:${ctx.spreadsheetId}` }, fn)
+export interface CurrentUser {
+  db: Db
+  userId: string
+  email: string
+  session: Session
 }
 
-/** Contexto da planilha de INVESTIMENTOS do usuário da requisição. */
-export async function investmentsSheets(): Promise<SheetsContext> {
-  return sheetsFor(await requireSession(), 'investments')
+const known = new Set<string>()
+
+/**
+ * Quem está pedindo, com o banco pronto e o dia em dia: na primeira requisição
+ * do dia roda a recuperação (`ensureCaughtUp`) — recorrências, cotações e
+ * histórico — antes de responder.
+ */
+export async function currentUser(options: { catchUp?: boolean } = {}): Promise<CurrentUser> {
+  let session = await requireSession()
+  if (!session.sub) {
+    // Cookie de antes do banco: descobre o `sub` uma vez e grava no cookie.
+    const { sub } = await googleIdentity(authFor(session))
+    session = { ...session, sub }
+    await writeSession(session).catch(() => undefined)
+  }
+  const userId = session.sub!
+  const db = await getDb()
+  if (!known.has(userId)) {
+    await ensureUser(db, { id: userId, email: session.email })
+    known.add(userId)
+  }
+  if (options.catchUp !== false) await ensureCaughtUp(db, userId)
+  return { db, userId, email: session.email, session }
+}
+
+/** Roda `fn` no escopo do usuário da requisição (finanças: `commands.ts`, `getData`). */
+export async function withData<T>(fn: () => Promise<T>): Promise<T> {
+  const { db, userId } = await currentUser()
+  return runInScope({ db, userId }, fn)
 }

@@ -60,44 +60,15 @@ export const SCHEMA_VERSION_KEY = 'schema_version'
 // Vocabulário das listas suspensas (o que a pessoa vê e digita)
 // ---------------------------------------------------------------------------
 
-export const KIND_LABEL: Record<TransactionKind, string> = {
-  income: 'Receita',
-  expense: 'Despesa',
-  transfer: 'Transferência',
-  adjustment: 'Ajuste',
-}
-
-export const ACCOUNT_KIND_LABEL: Record<AccountKind, string> = {
-  cash: 'Dinheiro',
-  account: 'Conta corrente',
-  credit_card: 'Cartão de crédito',
-  debit_card: 'Cartão de débito',
-  savings: 'Poupança/Reserva',
-  loan: 'Empréstimo',
-  prepaid: 'Pré-pago',
-  investment: 'Investimento',
-  overdraft: 'Cheque especial',
-  insurance: 'Seguro',
-  other: 'Outros',
-}
-
-export const FREQUENCY_LABEL: Record<RecurrenceFrequency, string> = {
-  monthly: 'Mensal',
-  unknown: 'Desconhecida',
-}
+// Os rótulos moram no domínio (sobrevivem à planilha); reexportados para o código da planilha.
+export { ACCOUNT_KIND_LABEL, FREQUENCY_LABEL, KIND_LABEL, normalizeLabel } from '@/domain/labels'
+import { ACCOUNT_KIND_LABEL, FREQUENCY_LABEL, KIND_LABEL, normalizeLabel } from '@/domain/labels'
 
 /** Rótulo → chave, para ler o que a pessoa digitou (sem diferenciar caixa/acento). */
 export function labelLookup<K extends string>(labels: Record<K, string>): Map<string, K> {
   return new Map((Object.entries(labels) as [K, string][]).map(([k, v]) => [normalizeLabel(v), k]))
 }
 
-export function normalizeLabel(s: string): string {
-  return s
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .trim()
-    .toLowerCase()
-}
 
 // ---------------------------------------------------------------------------
 // Formatos

@@ -4,7 +4,7 @@ import { AuthRequiredError, ConflictError, InputError, NoSpreadsheetError, NotFo
 import { SetupError } from './env'
 import { fieldErrors } from './schemas'
 import { SchemaDriftError } from '@/sheets/bootstrap'
-import { ImportConflictError } from '@/sheets/import'
+import { ImportConflictError } from '@/server/import-db'
 import { ExchangeValidationError } from '@/exchange/validate'
 
 /**

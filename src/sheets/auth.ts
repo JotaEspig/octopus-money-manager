@@ -2,21 +2,20 @@ import { google, type Auth } from 'googleapis'
 import { loadEnv } from '@/lib/env'
 
 /**
- * Permissões pedidas no login com Google.
- *
- * - `drive.file`: o app só enxerga as planilhas que ELE criou ou que o usuário
- *   escolheu no Google Picker. Escopo não sensível: não exige verificação do Google.
- * - `script.projects`: cria e atualiza o Apps Script vinculado à planilha
- *   (`src/sheets/script-install.ts`). É sensível — com o app "Em produção" e sem
- *   verificação, o Google mostra o aviso de "app não verificado" (limite de 100 usuários).
- * - `openid email`: só para mostrar com qual conta a pessoa entrou.
+ * Permissões pedidas no LOGIN: só `openid email` — quem é a pessoa. O Google
+ * Drive (backup) é opcional e pedido à parte, por autorização incremental
+ * (`DRIVE_SCOPES`, no "Conectar Google Drive").
  */
-export const SCOPES = [
-  'openid',
-  'email',
-  'https://www.googleapis.com/auth/drive.file',
-  'https://www.googleapis.com/auth/script.projects',
-]
+export const SCOPES = ['openid', 'email']
+
+/**
+ * Escopos da época das planilhas, que os scripts de linha de comando
+ * (`npm run auth:login`, importador) ainda pedem até a limpeza (fase 7).
+ */
+export const SHEETS_SCOPES = [...SCOPES, 'https://www.googleapis.com/auth/drive.file', 'https://www.googleapis.com/auth/script.projects']
+
+/** "Conectar Google Drive": só os arquivos que o app criar (não sensível). */
+export const DRIVE_SCOPES = ['https://www.googleapis.com/auth/drive.file']
 
 export type OAuth2Client = Auth.OAuth2Client
 

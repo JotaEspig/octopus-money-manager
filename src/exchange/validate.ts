@@ -1,17 +1,5 @@
 import type { Account, Category } from '@/domain/types'
-import {
-  decodeAccount,
-  decodeCategory,
-  decodeRecurrence,
-  decodeTransaction,
-  encodeAccount,
-  encodeCategory,
-  encodeRecurrence,
-  encodeTransaction,
-  type Cell,
-  type Decoded,
-} from '@/sheets/codec'
-import { normalizeLabel } from '@/sheets/schema'
+import { normalizeLabel } from '@/domain/labels'
 import { exchangeSchema, type ExchangeDoc } from './format'
 
 /**
@@ -19,14 +7,11 @@ import { exchangeSchema, type ExchangeDoc } from './format'
  *
  * 1. FORMA (`exchangeSchema`, a mesma do JSON Schema publicado).
  * 2. COERÊNCIA — o que JSON Schema não expressa: IDs únicos, referências que
- *    existem (no arquivo ou na planilha), nomes únicos (a planilha referencia
- *    conta e categoria pelo NOME), regras por tipo de lançamento.
+ *    existem (no arquivo ou no banco), nomes únicos (duas contas com o mesmo
+ *    nome a pessoa não distingue), regras por tipo de lançamento.
  *
- * Por último, cada item novo faz a volta pelo codec da planilha (grava e lê de
- * novo, em memória): o que passa aqui é garantidamente lido sem erro depois.
- *
- * Itens cujo ID já existe na planilha são ignorados pelo importador (só
- * acrescenta), então também não são validados contra ela.
+ * Itens cujo ID já existe são ignorados pelo importador (só acrescenta),
+ * então também não são validados contra o que existe.
  */
 
 export class ExchangeValidationError extends Error {
@@ -52,15 +37,6 @@ export function parseExchange(json: unknown): ExchangeDoc {
   )
 }
 
-/** Como o Sheets guarda o que o codec grava: o apóstrofo de proteção some. */
-function asStored(cells: Cell[]): unknown[] {
-  return cells.map((c) => (typeof c === 'string' && c.startsWith("'") ? c.slice(1) : c))
-}
-
-function roundTrip<T>(decoded: Decoded<T>, label: string, problems: string[]): void {
-  for (const m of decoded.errors) problems.push(`${label}: ${m}`)
-}
-
 export function validateExchange(doc: ExchangeDoc, existing: Existing): string[] {
   const problems: string[] = []
   const add = (m: string) => problems.length < MAX_PROBLEMS && problems.push(m)
@@ -79,7 +55,7 @@ export function validateExchange(doc: ExchangeDoc, existing: Existing): string[]
     })
   }
 
-  // --- catálogo combinado: a planilha vence (o importador não sobrescreve) ---
+  // --- catálogo combinado: o que existe vence (o importador não sobrescreve) ---
   const haveAccount = new Set(existing.accounts.map((a) => a.id))
   const haveCategory = new Set(existing.categories.map((c) => c.id))
   const newAccounts = doc.accounts.filter((a) => !haveAccount.has(a.id))
@@ -88,7 +64,6 @@ export function validateExchange(doc: ExchangeDoc, existing: Existing): string[]
   const categories: Category[] = [...existing.categories, ...newCategories.map(({ archived: _a, ...c }) => c)]
   const accountById = new Map(accounts.map((a) => [a.id, a]))
   const categoryById = new Map(categories.map((c) => [c.id, c]))
-  const catalog = { accounts, categories }
   const where = (name: string, i: number, id: string) => `${name}[${i}] (${id})`
 
   // --- contas ----------------------------------------------------------
@@ -155,16 +130,6 @@ export function validateExchange(doc: ExchangeDoc, existing: Existing): string[]
     checkMovement(at, r)
     if (r.endDate !== null && r.endDate < r.nextDate) add(`${at}: endDate antes de nextDate`)
   })
-
-  // --- rede de segurança: volta pelo codec da planilha --------------------
-  if (problems.length === 0) {
-    const tops = categories.filter((c) => c.parentId === null)
-    const plain = accounts.filter((a) => a.linkedAccountId === null)
-    for (const a of newAccounts) roundTrip(decodeAccount(asStored(encodeAccount(a, accounts)), plain), `accounts (${a.id})`, problems)
-    for (const c of newCategories) roundTrip(decodeCategory(asStored(encodeCategory(c, categories)), tops), `categories (${c.id})`, problems)
-    for (const t of doc.transactions) roundTrip(decodeTransaction(asStored(encodeTransaction(t, catalog, { updatedAt: '' })), catalog), `transactions (${t.id})`, problems)
-    for (const r of doc.recurrences) roundTrip(decodeRecurrence(asStored(encodeRecurrence(r, catalog, { updatedAt: '' })), catalog), `recurrences (${r.id})`, problems)
-  }
 
   return problems.slice(0, MAX_PROBLEMS)
 }

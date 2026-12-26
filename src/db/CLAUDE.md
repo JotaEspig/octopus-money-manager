@@ -9,6 +9,7 @@ Este arquivo só mapeia.
 | `client.ts` | `openDb` (aplica migrações de `drizzle/`, liga FKs e WAL) e `openTestDb` (memória) |
 | `finance.ts` | Finanças nos tipos de `src/domain/` (`FinanceData` tem a forma de `SheetData`) |
 | `investments.ts` | Investimentos nos tipos de `src/investments/domain/` |
+| `market.ts` | Dados de mercado (preços reais, desdobramentos, CDI, IPCA, câmbio) |
 
 ## Regras
 

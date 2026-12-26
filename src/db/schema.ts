@@ -252,7 +252,11 @@ export const marketSeries = sqliteTable('market_series', {
   lastError: text('last_error'),
 })
 
-/** Fechamento SEM ajuste (bate com a quantidade do livro na data). Passado nunca é rebuscado. */
+/**
+ * Fechamento SEM ajuste de desdobramento (bate com a quantidade do livro na
+ * data), já na moeda da série (centavos de libra viram libra). Passado nunca é
+ * rebuscado — exceto quando surge um desdobramento novo (`market_splits`).
+ */
 export const marketPrices = sqliteTable(
   'market_prices',
   {
@@ -263,6 +267,27 @@ export const marketPrices = sqliteTable(
     close: real('close').notNull(),
     source: text('source').notNull(),
     fetchedAt: text('fetched_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.seriesKey, t.date] })],
+)
+
+/**
+ * Desdobramentos e grupamentos de cada série, como a fonte informa. O Yahoo
+ * devolve fechamentos JÁ AJUSTADOS por desdobramento; com estes eventos o app
+ * desfaz o ajuste e guarda o preço real do dia, que bate com a quantidade do
+ * livro de operações naquela data.
+ */
+export const marketSplits = sqliteTable(
+  'market_splits',
+  {
+    seriesKey: text('series_key')
+      .notNull()
+      .references(() => marketSeries.key, { onDelete: 'cascade' }),
+    /** Primeiro pregão já negociado na proporção nova. */
+    date: text('date').notNull(),
+    /** 10:1 → numerator 10, denominator 1 (cada ação vira dez). */
+    numerator: real('numerator').notNull(),
+    denominator: real('denominator').notNull(),
   },
   (t) => [primaryKey({ columns: [t.seriesKey, t.date] })],
 )

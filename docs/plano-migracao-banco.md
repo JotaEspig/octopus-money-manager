@@ -178,6 +178,13 @@ próxima vez termina o serviço. A tela mostra "atualizando…" enquanto isso.
 usuário em `.env.local`), Banco Central (CDI, IPCA, PTAX). Um módulo por fonte,
 com testes sobre respostas gravadas (sem rede no `npm test`).
 
+Descoberto na fase 2: o Yahoo devolve o fechamento **já ajustado por
+desdobramento** (NVDA antes do 10:1 aparece dividido por 10). O app pede os
+eventos junto (`events=split`), guarda em `market_splits` e grava o preço REAL
+do dia. Câmbio: PTAX de fechamento (Yahoo para moeda que o BCB não publica).
+Medido com a carteira real: 1ª sincronização 16 requisições/3,7 s; no mesmo
+dia, 2 requisições/0,2 s.
+
 ## Google Drive: conectar e backup
 
 ### Conectar
@@ -235,8 +242,8 @@ guarda uma cópia local do banco atual.
 
 | Fase | Entrega | Estimativa |
 |---|---|---|
-| 1. Banco | Schema Drizzle, migrações, repositórios de finanças e investimentos, testes em memória | 4–5 dias |
-| 2. Mercado | Módulos Yahoo/brapi/BCB, `market_series`, cache, testes com respostas gravadas | 2–3 dias |
+| 1. Banco ✅ | Schema Drizzle, migrações, repositórios de finanças e investimentos, testes em memória | 4–5 dias |
+| 2. Mercado ✅ | Módulos Yahoo/brapi/BCB, `market_series`, cache, testes com respostas gravadas | 2–3 dias |
 | 3. Recuperação | `job_state`, recorrências, valorização diária (`valueAt` no domínio), `dirty_from` em gravações retroativas | 3–4 dias |
 | 4. Importação | Importador + relatório de conferência, com dry-run | 2–3 dias |
 | 5. Troca | Rotas, Visão geral, Estatísticas e os dois MCPs lendo do banco; telas de configuração de planilha saem | 3–4 dias |

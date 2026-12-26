@@ -5,9 +5,8 @@
 # `carteira-mcp`) e o servidor MCP `carteira`, que dá ao agente acesso somente-leitura
 # aos números reais da carteira (`mcp/investments.ts`).
 #
-# O MCP usa o mesmo login dos scripts: `npm run auth:login -- --investimentos <ID>`
-# grava o refresh token e a planilha em secrets/oauth-token.json. O servidor faz
-# `chdir` para este repositório, então funciona de QUALQUER diretório.
+# O MCP lê o banco do app (data/octopus.db) — não precisa de login. O servidor
+# faz `chdir` para este repositório, então funciona de QUALQUER diretório.
 #
 # O MCP de finanças (`money-manager`) é registrado à parte — ver docs/mcp.md.
 #
@@ -32,7 +31,7 @@ MCP_NAME=carteira
 TSX="${REPO_DIR}/node_modules/.bin/tsx"
 MCP_ENTRY="${REPO_DIR}/mcp/investments.ts"
 MCP_TSCONFIG="${REPO_DIR}/tsconfig.json"  # o alias @/ só resolve com o tsconfig do repo, qualquer que seja o cwd do cliente
-TOKEN_FILE="${REPO_DIR}/secrets/oauth-token.json"
+DB_FILE="${REPO_DIR}/data/octopus.db"
 
 # ---- uninstall -------------------------------------------------------------
 if [[ "${1:-}" == "--uninstall" ]]; then
@@ -83,14 +82,13 @@ for a in "${AGENTS[@]}"; do
 done
 
 # ===========================================================================
-# 3. Credencial: o login dos scripts precisa saber qual é a planilha de investimentos
+# 3. O banco precisa existir (é criado na primeira vez que se entra no app)
 # ===========================================================================
-if [[ ! -f "${TOKEN_FILE}" ]] || ! grep -q '"investments"' "${TOKEN_FILE}"; then
-  echo "  ! O MCP ainda não sabe qual é a planilha de investimentos. Escolha-a no app e rode:"
-  echo "      npm run auth:login -- --investimentos <ID da planilha>"
+if [[ ! -f "${DB_FILE}" ]]; then
+  echo "  ! data/octopus.db ainda não existe: rode o app (npm run dev) e entre uma vez."
 fi
 if [[ -d "${LEGACY_CONFIG_DIR}" ]]; then
-  echo "  ! ${LEGACY_CONFIG_DIR} é da época da service account e não é mais lido; pode apagar."
+  echo "  ! ${LEGACY_CONFIG_DIR} é da época das planilhas e não é mais lido; pode apagar."
 fi
 
 # ===========================================================================

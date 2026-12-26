@@ -2,94 +2,77 @@
 
 ## Estrutura: menu principal e três áreas
 
-O app une dois módulos, cada um com a **sua** planilha no Drive da pessoa:
-
-| Área | Rota | Planilha | Doc |
+| Área | Rota | Dados | Doc |
 |---|---|---|---|
-| Visão geral | `/visao-geral` | lê as duas, só leitura | `docs/overview.md` |
-| Finanças | `/financas/*` | Money Manager | este arquivo |
-| Investimentos | `/investimentos/*` | Carteira | `docs/investments/app.md` |
+| Visão geral | `/visao-geral` | lê as duas áreas, só leitura | `docs/overview.md` |
+| Finanças | `/financas/*` | lançamentos, contas, categorias | este arquivo |
+| Investimentos | `/investimentos/*` | operações, ativos, contratos | `docs/investments/app.md` |
 
 - `/` é o **menu principal** (`src/app/page.tsx`): sem login mostra o login;
-  logo depois do login, se falta alguma planilha, mostra a **configuração das
-  duas** (criar ou escolher no Picker, uma por módulo). Dá para continuar com
-  uma só ("configurar depois" vale até fechar a aba); a área sem planilha pede
-  a dela quando abrir.
+  com login, as três áreas e o cartão **Backup no Google Drive** (opcional,
+  `docs/data.md`).
 - Dentro de cada área, o topo do menu lateral (`AreaHeader`, em
   `src/components/side-shell.tsx`) tem **Menu principal** (voltar) e o nome da
   área — é como se sabe onde se está.
-- Sessão: `spreadsheets: { finance?, investments? }` (`src/lib/modules.ts`).
-  `/api/spreadsheet` recebe `module`; `withSheets` é finanças e
-  `investmentsSheets()` é investimentos (`src/server/request.ts`). Sem planilha
-  do módulo → 409 com `needs: 'spreadsheet'` e `module`.
 - As rotas antigas de finanças (`/stats`, `/accounts`, `/categories`, `/more`)
   redirecionam para `/financas/...` (`next.config.ts`).
 
 ## Finanças
 
-Interface no estilo do Money Manager (Realbyte), **feita para uso no computador**,
-que lê e grava na planilha. A planilha continua sendo a fonte de verdade: o que se edita
-lá aparece no app ao atualizar, e o que se grava no app vai para a planilha.
+Interface no estilo do Money Manager (Realbyte), **feita para uso no computador**.
 
 ## Decisões
 
 - **Desktop primeiro.** Barra lateral fixa, tabelas e painéis lado a lado
   (a primeira versão era uma tela de celular; foi refeita porque o uso é no
   computador). Não há layout para celular.
-- **O app TEM gráficos** (diferente do Octopus Investments, que deixa o painel
-  só na planilha). É um app de finanças pessoais: os gráficos são o produto. O custo é calcular em dois lugares (fórmulas da planilha e
-  `src/domain/reports.ts`); `npm run verify:sheet` compara os dois.
-- **Login com Google, planilha escolhida pela pessoa.** Não há service account
-  nem `.env` por usuário: quem usa entra com Google e cria ou escolhe a planilha.
-  O servidor não guarda segredo de ninguém (sessão em cookie cifrado), então
-  pode ser hospedado sem mudança — pensado para o futuro app Android. Ver `docs/auth.md`.
+- **O app TEM gráficos**: é um app de finanças pessoais, os gráficos são o
+  produto. Os números saem de `src/domain/reports.ts`.
+- **Login com Google; dados no banco do app** (`docs/data.md`, `docs/auth.md`).
 - **Domínio roda no navegador.** O servidor entrega um snapshot (`/api/data`) e
   as telas calculam resumo, categorias e séries com as mesmas funções puras de
-  `src/domain/`. Navegar entre meses é instantâneo, sem ir à planilha.
+  `src/domain/`. Navegar entre meses é instantâneo.
 
 ## Fluxo de dados
 
 ```
-navegador ── GET /api/data ──► withSheets (cookie → credencial + planilha)
-                                   └─► store (cache 30s, por usuário+planilha) ──► readAll
-    │                              ▲
-    └─ POST/PUT/DELETE ─► commands ─► plan (regras, puro) ─► upsertRows / patchRow
-                              └─ patchCache: atualiza o cache com o que gravou
+navegador ── GET /api/data ──► withData (cookie → usuário; 1ª do dia: recuperação)
+                                   └─► getData ──► readFinance (banco)
+    │
+    └─ POST/PUT/DELETE ─► commands ─► plan (regras, puro) ─► src/db/finance.ts (transação)
 ```
 
-- **Leitura**: o cache evita reler a planilha (≈2 s) a cada clique. `?fresh=1`
-  (botão Atualizar em *Mais*) ignora o cache.
-- **Escrita** sempre parte de uma leitura **nova** (valida contra o que existe
-  agora) e depois atualiza o cache e o estado do navegador com o que gravou, sem
-  reler tudo.
-- **Regras de escrita** ficam em `src/server/plan.ts` — funções puras, testadas
-  sem rede. `commands.ts` só executa o plano.
+- **Escrita** parte do estado atual (valida contra o que existe agora) e grava
+  numa transação; o navegador aplica o que voltou, sem reler tudo.
+- **Regras de escrita** ficam em `src/server/plan.ts` e
+  `src/server/catalog-plan.ts` — funções puras, testadas sem rede.
+  `commands.ts` só executa o plano.
 
 ## Regras de negócio da escrita
 
 | Caso | Comportamento |
 |---|---|
 | Compra parcelada | N despesas mensais que somam exatamente o total (resto de centavos nas primeiras). O valor digitado é o **total** |
-| Repetir todo mês | Regra em `Recorrências` + 1ª ocorrência com ID `<regra>_<data>_1` (o mesmo padrão do Apps Script, que gera as demais sem duplicar) |
+| Repetir todo mês | Regra de recorrência + 1ª ocorrência com ID `<regra>_<data>_1`; as demais saem da recuperação ao abrir (`src/domain/recurrences.ts`), sem duplicar |
 | Pagar fatura | Transferência da conta escolhida para o cartão. O diálogo já propõe o valor da fatura fechada a pagar |
 | Ajuste de saldo | Tipo próprio, valor com sinal; não é receita nem despesa |
 | Editar parcela | Vale só para aquela parcela (mantém grupo, número e total) |
-| Excluir | **Lógica**: marca `Excluído` e carimba; a linha continua na planilha |
+| Excluir | **Lógica**: marca `deleted_at` e carimba; o registro continua no banco |
 | Categoria | Só em receita/despesa e do mesmo tipo do lançamento; transferência/ajuste ignoram |
 | Conta arquivada | Não aceita lançamento novo; continua valendo em edição de lançamento antigo |
 
 ### Edição concorrente
 
-Cada lançamento tem `Atualizado em`. O app leva de volta o carimbo que leu; se a
-linha mudou na planilha desde então, a edição e a exclusão são recusadas com
-**409** e a tela oferece "Recarregar a planilha" (nunca sobrescreve em silêncio).
-Linhas digitadas à mão ganham o carimbo do Apps Script (`onEdit`).
+Cada lançamento tem `updated_at`. O app leva de volta o carimbo que leu; se o
+registro mudou desde então (outra aba, o agente pelo MCP), a edição e a
+exclusão são recusadas com **409** e a tela oferece "Recarregar os dados"
+(nunca sobrescreve em silêncio).
 
 ## Rotas
 
 | Rota | Função |
 |---|---|
-| `GET /api/data[?fresh=1]` | Snapshot (contas, categorias, lançamentos, recorrências, carimbos, arquivados, linhas com problema) |
+| `GET /api/data` | Snapshot (contas, categorias, lançamentos, recorrências, carimbos, arquivados) |
 | `POST /api/transactions` | Cria (inclui parcelas e recorrência) |
 | `PUT /api/transactions/[id]` | Edita um lançamento (409 em conflito) |
 | `DELETE /api/transactions/[id]?expected=` | Exclusão lógica (409 em conflito) |
@@ -97,7 +80,9 @@ Linhas digitadas à mão ganham o carimbo do Apps Script (`onEdit`).
 | `PUT /api/recurrences/[id]` | Edita ou encerra uma recorrência (409 em conflito) |
 | `POST /api/accounts`, `PUT /api/accounts/[id]` | Cria / edita / renomeia / arquiva conta |
 | `POST /api/categories`, `PUT /api/categories/[id]` | Cria / edita / renomeia / move / arquiva categoria |
-| `POST /api/import[?dryRun=1]` | Importa um `.mmbak` (corpo = bytes do arquivo) |
+| `POST /api/import[?dryRun=1]` | Importa um `.mmbak` ou JSON do formato de troca (corpo = bytes do arquivo) |
+| `GET /api/overview` | Visão geral (as duas áreas) |
+| `GET/DELETE /api/drive`, `/api/drive/connect`, `/backup`, `/backups`, `/restore` | Backup no Google Drive (`docs/data.md`) |
 
 Convenções: toda rota exporta `runtime = 'nodejs'` e `dynamic = 'force-dynamic'`
 (`googleapis` não roda no edge e o Next 16 não cacheia handlers por padrão, mas
@@ -116,8 +101,8 @@ formulário e na rota: o que a interface recusa, a rota também recusa.
 | Categorias (`/financas/categories`) | Árvore de despesas e de receitas com a contagem de lançamentos; criar, subcategoria, editar, mover, arquivar |
 | Mais (`/financas/more`) | **Importar backup**, linhas com problema, recorrências (clique para editar/encerrar), atalhos |
 
-A barra lateral tem o botão **Novo lançamento**, os atalhos de navegação,
-**Abrir planilha** e **Atualizar** (ignora o cache).
+A barra lateral tem o botão **Novo lançamento**, os atalhos de navegação e
+**Atualizar**.
 
 ### Atalhos de teclado
 
@@ -156,15 +141,14 @@ para conferir lado a lado com o extrato do banco. Com conta escolhida:
 Conta tudo o que mexe no saldo, inclusive o que está fora dos relatórios.
 `accountStatement` (`src/domain/reports.ts`) e `effectOn` (`balances.ts`, mesma
 regra de `accountBalances`). O filtro fica no `DataProvider`: sobrevive à troca
-de aba; conta que some da planilha deixa de filtrar.
+de aba; conta que some deixa de filtrar.
 
 ## Destaque de vencimento da fatura (só no app)
 
 Quando a fatura fechada está em aberto, o app destaca: **vencida** (vermelho, "Vencida
 há N dias"), **vence hoje** (vermelho) e **vence em até 3 dias** (âmbar). Aparece numa
 faixa no topo de qualquer tela (com botão **Pagar**), num contador em *Contas* na
-barra lateral e na borda do cartão em Lançamentos e Contas. **A planilha não destaca
-nada**: é decisão deliberada.
+barra lateral e na borda do cartão em Lançamentos e Contas.
 
 `dueInfo` (`src/domain/card.ts`) usa o vencimento da fatura fechada **mais antiga ainda
 não paga** (pelo abatimento FIFO): com duas faturas em aberto, vale a mais atrasada.
@@ -180,39 +164,32 @@ ajuste). Clicar no dia mostra os lançamentos dele embaixo; `calendarMonth` est�
 ## Recorrências: editar e encerrar
 
 Edita valor, descrição, próxima data e término; **conta e categoria não mudam**
-(para trocar, encerre e crie outra). Encerrar = desmarcar **Ativa**: o Apps Script
+(para trocar, encerre e crie outra). Encerrar = desmarcar **Ativa**: o app
 para de gerar, os lançamentos já gerados continuam. A edição tem a mesma proteção
 de conflito dos lançamentos. O app precisa do carimbo da recorrência desde que ela
-é criada (o cache do servidor e o estado do navegador o guardam; já foi um bug).
+é criada (o estado do navegador o guarda; já foi um bug).
 
 ## Contas e categorias (cadastro)
 
-A planilha guarda **nomes**, não ids, nas colunas de conta e categoria dos
-lançamentos. Por isso **renomear** (ou mover uma subcategoria para outra mãe)
-reescreve todos os lançamentos e recorrências que a usam — a regra é pura e fica em
-`src/server/catalog-plan.ts`, com um teste que prova que a cascata é **completa**
-(depois do renome, toda linha decodifica contra o catálogo novo) e uma contra-prova
-(sem ela, as linhas quebram).
+Lançamentos citam conta e categoria por **ID**: renomear ou mover não reescreve
+nada além da própria conta/categoria. As regras são puras, em
+`src/server/catalog-plan.ts`. (Na época da planilha, que guardava NOMES, havia
+uma cascata de reescrita — saiu com a migração.)
 
 - **Contas:** nome único (sem caixa/acento); cartão de crédito exige dia de
   fechamento e vencimento; cartão de débito vincula a uma conta (não a outro cartão);
-  **saldo inicial** vira um *ajuste* de saldo (não é receita). Renomear avisa quantos
-  lançamentos serão atualizados.
+  **saldo inicial** vira um *ajuste* de saldo (não é receita).
 - **Categorias:** só dois níveis; nome único entre irmãs do mesmo tipo; **o tipo não
-  muda depois de criada** (os lançamentos dela seriam de outro tipo e a planilha os
-  rejeitaria); renomear a **mãe** atualiza também os lançamentos das filhas.
+  muda depois de criada** (os lançamentos dela ficariam com categoria do tipo errado).
 - **Arquivar** (conta ou categoria) tira das listas de escolha e dos saldos; os
   lançamentos antigos continuam valendo. Nada é apagado.
-- **Ordem de gravação:** lançamentos e recorrências (com os nomes novos) primeiro,
-  depois as linhas de Contas/Categorias. Se a rede cair no meio, repetir o mesmo
-  pedido termina o serviço (as linhas que faltam ainda casam com o nome antigo).
 
 ## Importar backup pelo app
 
 Mais → *Importar backup do celular*: escolhe o `.mmbak`, o app **simula** (quantos
 lançamentos/contas/categorias/recorrências seriam novos) e só importa depois de
-confirmar. Só **acrescenta**: o que já existe (mesmo ID) não é tocado, então edições
-feitas na planilha sobrevivem a uma nova importação do mesmo backup; importar o mesmo
+confirmar. Só **acrescenta**: o que já existe (mesmo ID, inclusive excluído) não é
+tocado, então edições feitas no app sobrevivem a uma nova importação do mesmo backup; importar o mesmo
 arquivo duas vezes não duplica. Um backup mais novo do celular acrescenta só o que é
 novo. O arquivo vai para um diretório temporário apagado **sempre** no fim (dado
 financeiro pessoal não pode ficar em disco). Recusa (422) arquivo vazio, texto e

@@ -9,9 +9,8 @@ export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 /**
- * Baixa tudo o que a planilha tem (contas, categorias, lançamentos e
- * recorrências) no formato de troca JSON. Lê a planilha de novo, sem cache.
- * Linhas com erro na planilha NÃO entram (aparecem em Mais → Linhas com problema).
+ * Baixa as finanças (contas, categorias, lançamentos e recorrências) no
+ * formato de troca JSON.
  */
 export async function GET() {
   try {

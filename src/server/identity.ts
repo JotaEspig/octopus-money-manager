@@ -1,4 +1,4 @@
-import type { OAuth2Client } from '@/sheets/auth'
+import type { OAuth2Client } from '@/auth/google'
 
 /**
  * Quem é a pessoa para o banco: o `sub` do Google (não muda, ao contrário do

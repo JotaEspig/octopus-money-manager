@@ -3,7 +3,7 @@ import type { ImportSource } from '@/server/import-db'
 import { EXCHANGE_FORMAT, EXCHANGE_SCHEMA_FILE, EXCHANGE_VERSION, type ExchangeDoc } from './format'
 
 /**
- * Planilha → JSON (exportar) e JSON → domínio (importar). Sem regra de negócio:
+ * Finanças → JSON (exportar) e JSON → domínio (importar). Sem regra de negócio:
  * só mapeia campos. A validação de referências fica em `validate.ts`.
  */
 

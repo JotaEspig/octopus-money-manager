@@ -1,5 +1,5 @@
 /**
- * Modelo do domínio — independente de onde os dados vivem (planilha, backup, app).
+ * Modelo do domínio — independente de onde os dados vivem (banco, backup, arquivo).
  * Valores em centavos inteiros; datas `YYYY-MM-DD` no fuso do usuário.
  */
 

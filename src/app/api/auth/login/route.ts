@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { NextResponse } from 'next/server'
 import { errorResponse } from '@/lib/api'
-import { SCOPES, oauthClient, webRedirectUri } from '@/sheets/auth'
+import { SCOPES, oauthClient, webRedirectUri } from '@/auth/google'
 import { STATE_COOKIE } from '@/server/session'
 
 export const runtime = 'nodejs'

@@ -1,5 +1,4 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto'
-import { readSpreadsheets, type Spreadsheets } from '@/lib/modules'
 
 /**
  * Sessão do usuário num cookie `httpOnly` CRIPTOGRAFADO (AES-256-GCM).
@@ -16,8 +15,6 @@ export interface Session {
   email: string
   /** `sub` do Google — a identidade no banco. Ausente em cookies anteriores ao banco (resolvido no primeiro acesso). */
   sub?: string
-  /** Planilha de cada módulo (finanças, investimentos); cada uma ausente até a pessoa escolher ou criar. */
-  spreadsheets: Spreadsheets
 }
 
 export const SESSION_COOKIE = 'mm_session'
@@ -64,10 +61,10 @@ export function openSession(sealed: string | undefined, secret: string): Session
   const json = openText(sealed, secret)
   if (!json) return null
   try {
-    const s = JSON.parse(json) as { refreshToken?: unknown; email?: unknown; sub?: unknown; spreadsheets?: unknown; spreadsheetId?: unknown }
+    // Cookies da época das planilhas trazem `spreadsheets`/`spreadsheetId`: ignorados.
+    const s = JSON.parse(json) as { refreshToken?: unknown; email?: unknown; sub?: unknown }
     if (typeof s.refreshToken !== 'string' || typeof s.email !== 'string') return null
-    // Cookie de antes da Visão geral tem `spreadsheetId` solto: é a de finanças.
-    return { refreshToken: s.refreshToken, email: s.email, ...(typeof s.sub === 'string' ? { sub: s.sub } : {}), spreadsheets: readSpreadsheets(s) }
+    return { refreshToken: s.refreshToken, email: s.email, ...(typeof s.sub === 'string' ? { sub: s.sub } : {}) }
   } catch {
     return null
   }

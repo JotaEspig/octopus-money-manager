@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic'
 /**
  * Importa um backup `.mmbak` (corpo = os bytes do arquivo). `?dryRun=1` só
  * simula e devolve o que seria acrescentado. A importação só ACRESCENTA: o que
- * já existe na planilha (mesmo ID) não é tocado.
+ * já existe no app (mesmo ID) não é tocado.
  */
 export async function POST(request: NextRequest) {
   try {

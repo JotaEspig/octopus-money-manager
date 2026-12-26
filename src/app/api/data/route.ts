@@ -7,8 +7,8 @@ export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 /**
- * Snapshot da planilha para a interface. `?fresh=1` ignora o cache (botão de
- * atualizar, ou depois de editar a planilha à mão).
+ * Snapshot das finanças para a interface (`?fresh=1` é aceito por
+ * compatibilidade: a leitura é sempre do banco).
  */
 export async function GET(request: NextRequest) {
   try {

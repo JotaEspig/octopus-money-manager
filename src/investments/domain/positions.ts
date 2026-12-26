@@ -17,16 +17,14 @@ import {
 /**
  * Projeta o livro-razão em posições consolidadas.
  *
- * Este módulo é a AUTORIDADE sobre os números: as abas de apresentação da
- * planilha calculam o mesmo por fórmula, para funcionarem sem o app rodando, e
- * `npm run inv:verify` confere se as duas contas batem. Divergiu, o certo é
- * aqui.
+ * Este módulo é a AUTORIDADE sobre os números: telas, Visão geral e MCP
+ * leem daqui.
  *
  * MODELAGEM DA RENDA FIXA — não tem cotação nem "quantidade" natural, então a
  * operação guarda `quantity` = reais aplicados e `unitPrice` = 1. Aplicar
  * R$ 1.000 num CDB é `quantity: 1000, unitPrice: 1`; um resgate parcial de
  * R$ 300 é uma venda de 300. Assim o mesmo cálculo de custo médio serve para as
- * duas naturezas, e `Aplicado (R$)` na planilha bate com `totalCostBRL` aqui.
+ * duas naturezas.
  */
 
 export interface PortfolioInput {
@@ -58,8 +56,8 @@ export function buildPositions(input: PortfolioInput): Position[] {
     const assetClass: AssetClass = asset?.assetClass ?? 'fixed_income'
     const basis = costBasis(trades)
 
-    // Renda fixa não tem cotação: o valor atual é a marcação na curva que o
-    // Apps Script grava no contrato.
+    // Renda fixa não tem cotação: o valor atual é a marcação na curva, calculada
+    // na leitura (`fixedIncomeMarketValues`).
     const isFixedIncome = assetClass === 'fixed_income'
     const currency = isFixedIncome ? 'BRL' : (asset?.currency ?? 'BRL')
     const currentFxRate = currency === 'USD' ? input.fxRate : 1

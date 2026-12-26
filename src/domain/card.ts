@@ -76,8 +76,7 @@ export interface CardSummary {
 /**
  * Resumo de um cartão para a tela de contas e o painel. Equivale ao FIFO de
  * `cardStatements`, exceto quando existe fatura inteira só de estorno (total
- * negativo): aqui ela abate das demais; lá vale zero. Conferido por
- * `verify:sheet` contra a planilha.
+ * negativo): aqui ela abate das demais; lá vale zero.
  */
 export function cardSummary(card: Account, transactions: readonly Transaction[], today: string): CardSummary {
   if (card.kind !== 'credit_card' || card.closingDay === null || card.dueDay === null) {
@@ -104,7 +103,7 @@ export function cardSummary(card: Account, transactions: readonly Transaction[],
 }
 
 /**
- * Situação do vencimento, para DESTACAR no app (a planilha não destaca).
+ * Situação do vencimento, para DESTACAR no app.
  * - `overdue`: venceu e ainda há fatura fechada em aberto;
  * - `today`: vence hoje;
  * - `soon`: vence nos próximos `soonDays` dias;

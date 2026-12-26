@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server'
 import { errorResponse } from '@/lib/api'
 import { requireSession } from '@/server/request'
 import { DRIVE_STATE_PREFIX, STATE_COOKIE } from '@/server/session'
-import { DRIVE_SCOPES, oauthClient, webRedirectUri } from '@/sheets/auth'
+import { DRIVE_SCOPES, oauthClient, webRedirectUri } from '@/auth/google'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'

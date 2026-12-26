@@ -59,8 +59,8 @@ textarea {
 }
 
 /*
- * "Ocultar valores" (Investimentos → Estatísticas), como o modo privacidade do
- * Painel da planilha: valores em reais ficam borrados, percentuais continuam.
+ * "Ocultar valores" (Investimentos → Estatísticas), como o antigo modo
+ * privacidade da planilha: valores em reais ficam borrados, percentuais continuam.
  */
 .hide-values .money {
   filter: blur(7px);

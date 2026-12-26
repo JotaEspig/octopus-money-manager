@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic'
 
 type Context = { params: Promise<{ id: string }> }
 
-/** Edita UM lançamento. Devolve 409 se a linha mudou na planilha desde a leitura. */
+/** Edita UM lançamento. Devolve 409 se o registro mudou desde a leitura. */
 export async function PUT(request: NextRequest, { params }: Context) {
   try {
     return await withData(async () => {
@@ -22,7 +22,7 @@ export async function PUT(request: NextRequest, { params }: Context) {
   }
 }
 
-/** Exclusão lógica (a linha fica na planilha, marcada). `?expected=` é o carimbo lido. */
+/** Exclusão lógica (o registro fica no banco, marcado). `?expected=` é o carimbo lido. */
 export async function DELETE(request: NextRequest, { params }: Context) {
   try {
     return await withData(async () => {

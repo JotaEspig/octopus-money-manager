@@ -3,7 +3,7 @@
 import { FileUp } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { ApiError, api } from '@/lib/client-api'
-import type { ImportReport } from '@/sheets/import'
+import type { ImportReport } from '@/server/import-db'
 import { useApp } from './data-provider'
 import { Banner, Panel } from './ui'
 
@@ -74,7 +74,7 @@ export function ImportPanel() {
   return (
     <Panel title="Importar">
       <p className="mb-4 text-sm text-ink-muted">
-        Escolha um backup <code className="rounded bg-surface-sunken px-1">.mmbak</code> do Money Manager do celular ou um arquivo <code className="rounded bg-surface-sunken px-1">.json</code> exportado daqui (ou gerado no formato de troca). Só é <strong>acrescentado</strong> o que ainda não está na planilha; o que já existe (mesmo ID) não é alterado, então suas edições ficam.
+        Escolha um backup <code className="rounded bg-surface-sunken px-1">.mmbak</code> do Money Manager do celular ou um arquivo <code className="rounded bg-surface-sunken px-1">.json</code> exportado daqui (ou gerado no formato de troca). Só é <strong>acrescentado</strong> o que ainda não está no app; o que já existe (mesmo ID) não é alterado, então suas edições ficam.
       </p>
 
       <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-border px-4 py-3 text-sm font-medium hover:bg-surface-sunken/60">
@@ -109,7 +109,7 @@ export function ImportPanel() {
             {LABELS.map(([k, label]) => (
               <li key={k} className="rounded-xl bg-surface-sunken px-3.5 py-2.5">
                 <span className="tabular text-lg font-semibold">{preview.report[k].added}</span> <span className="text-ink-muted">novos {label}</span>
-                <span className="block text-xs text-ink-muted">{preview.report[k].alreadyThere} já estavam na planilha</span>
+                <span className="block text-xs text-ink-muted">{preview.report[k].alreadyThere} já estavam no app</span>
               </li>
             ))}
           </ul>
@@ -120,7 +120,7 @@ export function ImportPanel() {
             </Banner>
           ) : null}
           {added === 0 ? (
-            <p className="text-sm text-ink-muted">Nada novo: a planilha já tem tudo o que este arquivo contém.</p>
+            <p className="text-sm text-ink-muted">Nada novo: o app já tem tudo o que este arquivo contém.</p>
           ) : (
             <button onClick={() => void confirm()} disabled={busy} className="self-start rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-accent-ink hover:opacity-90 disabled:opacity-60">
               Importar {added} item(ns) novo(s)

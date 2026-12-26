@@ -99,34 +99,27 @@ const stateOf = (d: SheetData): CatalogState => ({
   archivedCategoryIds: d.archivedCategoryIds,
 })
 
-/**
- * Grava uma mudança de cadastro numa transação: contas e categorias, mais os
- * lançamentos e recorrências que a mudança tocou (o plano ainda os devolve da
- * época em que a planilha referenciava por NOME; no banco é por id e regravar
- * é inofensivo).
- */
-async function writeCatalogChange(data: SheetData, change: CatalogChange): Promise<void> {
+/** Grava uma mudança de cadastro numa transação: a conta/categoria e o lançamento de saldo inicial, se houver. */
+async function writeCatalogChange(change: CatalogChange): Promise<void> {
   const { db, userId } = getScope()
   const updatedAt = new Date().toISOString()
-  const txs = [...change.transactions, ...change.newTransactions]
   await inTransaction(db, async (tx) => {
     await saveAccounts(tx, userId, change.accounts, change.archivedAccountIds, updatedAt)
     await saveCategories(tx, userId, change.categories, change.archivedCategoryIds, updatedAt)
-    await saveRecurrences(tx, userId, change.recurrences, data.inactiveRecurrenceIds, updatedAt)
-    await saveTransactions(tx, userId, txs, updatedAt)
+    await saveTransactions(tx, userId, change.newTransactions, updatedAt)
   })
 }
 
 export async function saveAccount(input: AccountInput, id: string | null): Promise<{ id: string }> {
   const data = await getData()
   const change = planAccount(input, id, stateOf(data), { newId: randomUUID, today: localDate(Date.now()) })
-  await writeCatalogChange(data, change)
+  await writeCatalogChange(change)
   return { id: change.accounts[0]!.id }
 }
 
 export async function saveCategory(input: CategoryInput, id: string | null): Promise<{ id: string }> {
   const data = await getData()
   const change = planCategory(input, id, stateOf(data), { newId: randomUUID })
-  await writeCatalogChange(data, change)
+  await writeCatalogChange(change)
   return { id: change.categories[0]!.id }
 }

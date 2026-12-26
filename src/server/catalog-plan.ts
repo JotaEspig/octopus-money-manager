@@ -7,10 +7,9 @@ import { ACCOUNT_KIND_LABEL, normalizeLabel } from '@/domain/labels'
 /**
  * Cadastro de contas e categorias — regras PURAS.
  *
- * A planilha guarda NOMES (não ids) nas colunas de conta e categoria dos
- * lançamentos. Logo, RENOMEAR (ou mover de categoria-mãe) exige reescrever todos
- * os lançamentos e recorrências que a usam; senão eles viram linhas "com
- * problema". Estas funções devolvem exatamente o que reescrever.
+ * Lançamentos citam conta e categoria por ID: renomear ou mover não reescreve
+ * nada além da própria conta/categoria. Nomes continuam únicos porque é por
+ * eles que a pessoa escolhe nas listas.
  */
 
 export interface CatalogState {
@@ -23,12 +22,9 @@ export interface CatalogState {
 }
 
 export interface CatalogChange {
-  /** Contas a (re)gravar: a editada e as que apontam para ela como "Débito em". */
+  /** Conta a gravar (a criada ou editada). */
   accounts: Account[]
   categories: Category[]
-  /** Reescritos por causa de um renome (só o texto do nome muda). */
-  transactions: Transaction[]
-  recurrences: Recurrence[]
   /** Lançamentos criados junto (saldo inicial). */
   newTransactions: Transaction[]
   /** Estado FINAL dos arquivados — vale para quem está sendo regravado. */
@@ -39,8 +35,6 @@ export interface CatalogChange {
 const empty = (state: CatalogState): CatalogChange => ({
   accounts: [],
   categories: [],
-  transactions: [],
-  recurrences: [],
   newTransactions: [],
   archivedAccountIds: new Set(state.archivedAccountIds),
   archivedCategoryIds: new Set(state.archivedCategoryIds),
@@ -61,7 +55,7 @@ export function planAccount(
   const existing = id ? state.accounts.find((a) => a.id === id) : undefined
   if (id && !existing) throw new NotFoundError('Esta conta não existe mais. Recarregue o app.')
 
-  // Nome é a chave de quem edita a planilha à mão: duplicado vira ambiguidade.
+  // Nome duplicado: a pessoa não distingue as duas nas listas.
   const clash = state.accounts.find((a) => a.id !== id && sameName(a.name, input.name))
   if (clash) throw new InputError(`Já existe uma conta chamada "${clash.name.trim()}". Escolha outro nome.`)
 
@@ -113,13 +107,7 @@ export function planAccount(
     return change
   }
 
-  if (existing.name !== account.name) {
-    // Renomeou: tudo que guarda o NOME dela precisa ser reescrito.
-    change.transactions = state.transactions.filter((t) => t.accountId === id || t.toAccountId === id).map((t) => ({ ...t }))
-    change.recurrences = state.recurrences.filter((r) => r.accountId === id || r.toAccountId === id).map((r) => ({ ...r }))
-    // Cartões de débito vinculados a ela guardam o nome na coluna "Débito em".
-    for (const a of state.accounts) if (a.linkedAccountId === id) change.accounts.push({ ...a })
-  }
+  // Renomear não reescreve nada: lançamentos citam a conta por ID.
   return change
 }
 
@@ -135,7 +123,7 @@ export function planCategory(
 ): CatalogChange {
   const existing = id ? state.categories.find((c) => c.id === id) : undefined
   if (id && !existing) throw new NotFoundError('Esta categoria não existe mais. Recarregue o app.')
-  // O tipo não muda depois de criada: os lançamentos dela seriam de outro tipo e a planilha os rejeitaria.
+  // O tipo não muda depois de criada: os lançamentos dela ficariam com categoria do tipo errado.
   if (existing && existing.type !== input.type) throw new InputError('Não é possível mudar o tipo (receita/despesa) de uma categoria existente. Crie outra.')
 
   const parentId = input.parentId ?? null
@@ -149,7 +137,7 @@ export function planCategory(
   const children = id ? state.categories.filter((c) => c.parentId === id) : []
   if (parentId && children.length > 0) throw new InputError('Esta categoria tem subcategorias; mova-as antes de torná-la uma subcategoria.')
 
-  // Nome único entre irmãs do mesmo tipo (a planilha acha a categoria por nome + tipo + mãe).
+  // Nome único entre irmãs do mesmo tipo (senão não se distinguem na lista).
   const clash = state.categories.find((c) => c.id !== id && c.type === input.type && c.parentId === parentId && sameName(c.name, input.name))
   if (clash) throw new InputError(`Já existe "${clash.name}" ${parentId ? 'nesta categoria' : 'entre as categorias principais'}.`)
 
@@ -166,14 +154,7 @@ export function planCategory(
   if (input.archived) change.archivedCategoryIds.add(category.id)
   else change.archivedCategoryIds.delete(category.id)
 
-  if (existing && (existing.name !== category.name || existing.parentId !== category.parentId)) {
-    // A coluna Categoria dos lançamentos guarda o nome da MÃE; renomear a mãe afeta também as filhas.
-    const affected = new Set([category.id, ...(existing.parentId === null ? children.map((c) => c.id) : [])])
-    change.transactions = state.transactions.filter((t) => t.categoryId && affected.has(t.categoryId)).map((t) => ({ ...t }))
-    change.recurrences = state.recurrences.filter((r) => r.categoryId && affected.has(r.categoryId)).map((r) => ({ ...r }))
-    // As subcategorias guardam o nome da mãe na coluna "Categoria pai".
-    if (existing.parentId === null && existing.name !== category.name) for (const c of children) change.categories.push({ ...c })
-  }
+  // Renomear ou mover não reescreve lançamentos: eles citam a categoria por ID.
   return change
 }
 

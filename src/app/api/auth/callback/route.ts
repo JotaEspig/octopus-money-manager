@@ -1,10 +1,9 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { loadEnv } from '@/lib/env'
-import { oauthClient, webRedirectUri } from '@/sheets/auth'
-import { readSession, writeSession } from '@/server/request'
+import { oauthClient, webRedirectUri } from '@/auth/google'
+import { currentUser, writeSession } from '@/server/request'
 import { connectDrive } from '@/backup/service'
 import { DRIVE_STATE_PREFIX, STATE_COOKIE } from '@/server/session'
-import { currentUser } from '@/server/request'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -38,13 +37,10 @@ export async function GET(request: NextRequest) {
     const sub = ticket.getPayload()?.sub
     if (!email || !sub) return fail('Não consegui ler o e-mail da conta Google.')
 
-    // Mesma conta entrando de novo: mantém o que a sessão já sabia.
-    const previous = await readSession()
     await writeSession({
       refreshToken: tokens.refresh_token,
       email,
       sub,
-      spreadsheets: previous?.email === email ? previous.spreadsheets : {},
     })
     const res = NextResponse.redirect(`${env.appUrl}/`)
     res.cookies.delete({ name: STATE_COOKIE, path: '/api/auth' })

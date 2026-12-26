@@ -6,7 +6,7 @@ import type { Account, Category, Transaction } from './types'
  * Consultas de relatório — o que as telas mostram. Puras e sem I/O: o app as
  * roda no navegador sobre o snapshot, e os mesmos números alimentam o servidor.
  *
- * Regras (as mesmas das abas da planilha, ver `docs/sheets.md`):
+ * Regras:
  * - receita/despesa de relatório ignora `excludeFromReports`;
  * - transferência e ajuste nunca são receita nem despesa;
  * - saldo ignora `excludeFromReports` (aquilo não altera saldo).

@@ -1,6 +1,6 @@
-# `src/backup/` — backup no Google Drive (fase 6 do plano)
+# `src/backup/` — backup no Google Drive
 
-Plano em [`docs/plano-migracao-banco.md`](../../docs/plano-migracao-banco.md). Este arquivo só mapeia.
+Comportamento em [`docs/data.md`](../../docs/data.md). Este arquivo só mapeia.
 
 | Arquivo | O que é |
 |---|---|

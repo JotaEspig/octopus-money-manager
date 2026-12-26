@@ -16,7 +16,7 @@ import { existsSync } from 'node:fs'
 import puppeteer from 'puppeteer-core'
 import { loadEnv } from '@/lib/env'
 import { SESSION_COOKIE, sealSession } from '@/server/session'
-import { CLI_TOKEN_PATH, readCliToken } from '@/sheets/cli-auth'
+import { CLI_TOKEN_PATH, readCliToken } from '@/auth/cli'
 
 const args = process.argv.slice(2)
 const flag = (name: string) => {
@@ -44,7 +44,7 @@ try {
   if (existsSync(CLI_TOKEN_PATH)) {
     const token = readCliToken()
     const value = sealSession(
-      { refreshToken: token.refreshToken, email: token.email, spreadsheets: token.spreadsheets },
+      { refreshToken: token.refreshToken, email: token.email, ...(token.sub ? { sub: token.sub } : {}) },
       loadEnv().sessionSecret,
     )
     await browser.setCookie({ name: SESSION_COOKIE, value, domain: '127.0.0.1', path: '/', httpOnly: true, sameSite: 'Lax' })

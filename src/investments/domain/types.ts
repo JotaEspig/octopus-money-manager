@@ -4,7 +4,7 @@
  */
 
 /**
- * Classes de ativo suportadas. O valor é o que vai gravado na planilha.
+ * Classes de ativo suportadas. O valor é o que vai gravado no banco.
  *
  * A divisão que importa é NACIONAL × INTERNACIONAL, não ação × ETF: um ETF
  * entra na classe da exposição dele — BOVA11 em `br_stock`, VOO em
@@ -168,8 +168,8 @@ export interface FixedIncomeContract {
   /** Coberto pelo FGC (até R$ 250 mil por CPF/instituição). */
   fgc: boolean
   /**
-   * Valor bruto atual, marcado na curva. Escrito diariamente pelo Apps Script —
-   * é o único campo da planilha que o código do app não calcula.
+   * Valor bruto de hoje, marcado na curva — calculado na leitura
+   * (`fixedIncomeMarketValues`); no banco não é guardado.
    */
   marketValue: number
   /** `''` em contratos cadastrados antes desta coluna existir. */
@@ -189,7 +189,7 @@ export interface Quote {
   currency: Currency
 }
 
-/** Snapshot mensal do patrimônio, gravado pelo Apps Script na aba `Histórico`. */
+/** Ponto do histórico do patrimônio (calculado do livro de operações). */
 export interface HistoryPoint {
   date: string
   totalBRL: number

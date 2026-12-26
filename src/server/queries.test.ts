@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Account, Category, Recurrence, Transaction } from '@/domain/types'
-import type { SheetData } from '@/sheets/repositories'
+import type { FinanceData as SheetData } from '@/db/finance'
 import { updateTransactionSchema } from '@/lib/schemas'
 import { catalog, checkData, overview, periodReport, searchTransactions, transactionInput } from './queries'
 

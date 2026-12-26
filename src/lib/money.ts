@@ -1,6 +1,6 @@
 /**
  * Dinheiro é sempre inteiro em centavos dentro do domínio.
- * Float só existe na borda: ao ler texto do backup/planilha e ao exibir.
+ * Float só existe na borda: ao ler texto de backup/importação e ao exibir.
  */
 
 /** "105.05" | 105.05 → 10505. Recusa lixo em vez de virar NaN silencioso. */

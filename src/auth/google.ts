@@ -8,12 +8,6 @@ import { loadEnv } from '@/lib/env'
  */
 export const SCOPES = ['openid', 'email']
 
-/**
- * Escopos da época das planilhas, que os scripts de linha de comando
- * (`npm run auth:login`, importador) ainda pedem até a limpeza (fase 7).
- */
-export const SHEETS_SCOPES = [...SCOPES, 'https://www.googleapis.com/auth/drive.file', 'https://www.googleapis.com/auth/script.projects']
-
 /** "Conectar Google Drive": só os arquivos que o app criar (não sensível). */
 export const DRIVE_SCOPES = ['https://www.googleapis.com/auth/drive.file']
 

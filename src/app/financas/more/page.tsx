@@ -29,7 +29,7 @@ export default function MorePage() {
         {data.issues.length > 0 ? (
           <Panel title={`Linhas com problema (${data.issues.length})`}>
             <div className="flex flex-col gap-3">
-              <Banner>Estas linhas não foram lidas. Corrija na planilha e use Atualizar.</Banner>
+              <Banner>Estes registros não foram lidos.</Banner>
               <ul className="flex flex-col gap-2 text-sm">
                 {data.issues.slice(0, 30).map((i) => (
                   <li key={`${i.sheet}:${i.row}`}>
@@ -98,7 +98,7 @@ export default function MorePage() {
             })}
           </ul>
         )}
-        <p className="border-t border-border px-5 py-3 text-xs text-ink-muted">Os lançamentos são gerados todo dia pelo Apps Script da planilha.</p>
+        <p className="border-t border-border px-5 py-3 text-xs text-ink-muted">Os lançamentos vencidos são gerados sempre que o app é aberto.</p>
       </Panel>
     </div>
   )

@@ -8,7 +8,7 @@ arquivo só mapeia.
 | Arquivo | O que é |
 |---|---|
 | `money.ts` | Arredondamento e comparação de dinheiro, `parseNumber` |
-| `dates.ts` | Conversão ISO ↔ formato da planilha |
+| `dates.ts` | `today()` no fuso de São Paulo, `toISO` |
 | `fx.ts` | PTAX do Banco Central |
 | `schemas.ts` | Zod compartilhado entre formulário e API |
 | `api.ts` | `errorResponse` — o de `@/lib/api` + erro da PTAX (502) |

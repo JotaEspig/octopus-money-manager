@@ -34,7 +34,8 @@ export async function openDb(url = defaultDbUrl(), options: { migrationsFolder?:
     const path = url.slice('file:'.length)
     if (isAbsolute(path)) mkdirSync(dirname(path), { recursive: true })
   }
-  const client = createClient({ url, ...(options.authToken ? { authToken: options.authToken } : {}) })
+  const authToken = options.authToken ?? process.env.OCTOPUS_DB_AUTH_TOKEN?.trim()
+  const client = createClient({ url, ...(authToken ? { authToken } : {}) })
   // SQLite deixa as chaves estrangeiras DESLIGADAS por padrão, por conexão.
   await client.execute('PRAGMA foreign_keys = ON')
   if (url.startsWith('file:')) {

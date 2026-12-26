@@ -8,7 +8,7 @@ import type { FinanceData as SheetData } from '@/db/finance'
 import { normalizeLabel } from '@/domain/labels'
 
 /**
- * Consultas sobre o snapshot da planilha, no formato que um AGENTE lê bem
+ * Consultas sobre as finanças, no formato que um AGENTE lê bem
  * (usadas pelo servidor MCP). Funções puras: recebem os dados e "hoje".
  *
  * Convenção: todo valor sai em REAIS (número com até 2 casas), porque é a

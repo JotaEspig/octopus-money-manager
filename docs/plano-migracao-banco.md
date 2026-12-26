@@ -1,7 +1,10 @@
 # Plano: da planilha para um banco próprio
 
-> **Status: aprovado em 2026-12-26**, em implementação (ordem das fases abaixo).
-> A prova de viabilidade está em `scripts/poc/`.
+> **Status: concluído em 2026-12-26.** As sete fases estão feitas; o app roda
+> sobre o banco (`docs/data.md` descreve o estado atual). Este documento é o
+> registro da decisão. O código das planilhas, o importador
+> (`npm run migrate:sheets`) e as provas de viabilidade (`scripts/poc/`) estão na
+> tag git `ultima-versao-com-planilha`.
 >
 > **Escopo: as DUAS áreas** — finanças (Money Manager) e investimentos — saem
 > da planilha juntas, para o mesmo banco.
@@ -248,7 +251,7 @@ guarda uma cópia local do banco atual.
 | 4. Importação ✅ | Importador + relatório de conferência, com dry-run | 2–3 dias |
 | 5. Troca ✅ | Rotas, Visão geral, Estatísticas e os dois MCPs lendo do banco; telas de configuração de planilha saem | 3–4 dias |
 | 6. Drive ✅ | Conectar (escopo incremental), backup automático/manual, retenção, restauração | 2–3 dias |
-| 7. Limpeza | Remove `src/sheets`, `src/investments/sheets`, `apps-script/`, scripts `verify`/`inv:*`, Picker e `script.projects`; atualiza docs | 2 dias |
+| 7. Limpeza ✅ | Remove `src/sheets`, `src/investments/sheets`, `apps-script/`, scripts `verify`/`inv:*`, Picker e `script.projects`; atualiza docs | 2 dias |
 
 **Total: 3 a 4 semanas** de trabalho focado. As fases 1–4 não mudam nada para
 você (a planilha segue valendo); a troca acontece só na 5, depois do relatório

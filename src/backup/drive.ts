@@ -1,6 +1,6 @@
 import { Readable } from 'node:stream'
 import { google } from 'googleapis'
-import { authFromRefreshToken } from '@/sheets/auth'
+import { authFromRefreshToken } from '@/auth/google'
 
 /**
  * O pouco do Google Drive que o backup usa, atrás de uma interface (os testes

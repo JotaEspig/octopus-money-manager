@@ -51,7 +51,7 @@ export function safeDivide(numerator: number, denominator: number): number {
   return Number.isFinite(result) ? result : 0
 }
 
-/** Interpreta o que vem da planilha: aceita `"1.234,56"`, `"1,234.56"` e número. */
+/** Interpreta número digitado ou importado: aceita `"1.234,56"`, `"1,234.56"` e número. */
 export function parseNumber(raw: unknown): number {
   if (typeof raw === 'number') return Number.isFinite(raw) ? raw : 0
   if (typeof raw !== 'string') return 0

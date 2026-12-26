@@ -1,10 +1,8 @@
 import { createHash } from 'node:crypto'
 import { cookies } from 'next/headers'
 import { loadEnv } from '@/lib/env'
-import { AuthRequiredError, NoSpreadsheetError } from '@/lib/errors'
-import { MODULE_LABELS, type Module } from '@/lib/modules'
-import { authFromRefreshToken, type OAuth2Client } from '@/sheets/auth'
-import { createContext, type SheetsContext } from '@/sheets/client'
+import { AuthRequiredError } from '@/lib/errors'
+import { authFromRefreshToken, type OAuth2Client } from '@/auth/google'
 import type { Db } from '@/db/client'
 import { ensureUser } from '@/db/finance'
 import { getDb } from '@/db/instance'
@@ -61,13 +59,6 @@ export function authFor(session: Session): OAuth2Client {
   let client = clients.get(key)
   if (!client) clients.set(key, (client = authFromRefreshToken(session.refreshToken)))
   return client
-}
-
-/** Contexto da planilha de um módulo (só o importador e scripts da época da planilha usam). */
-export function sheetsFor(session: Session, module: Module): SheetsContext {
-  const id = session.spreadsheets[module]
-  if (!id) throw new NoSpreadsheetError(`Escolha ou crie a planilha de ${MODULE_LABELS[module]}.`, module)
-  return createContext(authFor(session), id)
 }
 
 export interface CurrentUser {

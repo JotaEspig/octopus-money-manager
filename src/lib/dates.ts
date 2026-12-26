@@ -41,18 +41,6 @@ export function monthOf(iso: string): string {
   return iso.slice(0, 7)
 }
 
-/**
- * Fuso detectado da máquina (a planilha deve viver no fuso de quem a lê, senão
- * `=NOW()` mostra a hora errada). Cai em `America/Sao_Paulo` se não souber.
- */
-export function resolveTimeZone(): string {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || DEFAULT_TIME_ZONE
-  } catch {
-    return DEFAULT_TIME_ZONE
-  }
-}
-
 /** Soma dias a uma data `AAAA-MM-DD` (negativo volta). Em UTC: não sofre com horário de verão. */
 export function addDays(iso: string, days: number): string {
   const { year, month, day } = parseDate(iso)

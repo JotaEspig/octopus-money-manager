@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { errorResponse } from '@/lib/api'
 import { clearSession, readSession } from '@/server/request'
-import { authFromRefreshToken } from '@/sheets/auth'
+import { authFromRefreshToken } from '@/auth/google'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'

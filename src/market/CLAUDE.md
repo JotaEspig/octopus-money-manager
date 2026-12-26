@@ -1,6 +1,6 @@
-# `src/market/` — dados de mercado de fora (fase 2 do plano)
+# `src/market/` — dados de mercado de fora
 
-Plano em [`docs/plano-migracao-banco.md`](../../docs/plano-migracao-banco.md). Este arquivo só mapeia.
+Comportamento em [`docs/data.md`](../../docs/data.md). Este arquivo só mapeia.
 
 | Arquivo | O que é |
 |---|---|
@@ -20,5 +20,4 @@ Plano em [`docs/plano-migracao-banco.md`](../../docs/plano-migracao-banco.md). E
 - Às fontes vão só ticker e datas, com User-Agent genérico.
 - Fonte mudou de formato? Grave uma resposta nova em `fixtures/` e ajuste o parser
   com teste — nunca afrouxe o parser para "aceitar qualquer coisa".
-- Câmbio é a PTAX de fechamento (a mesma do formulário de operação). A planilha
-  usava o GOOGLEFINANCE ao vivo; a diferença fica em torno de 1%.
+- Câmbio é a PTAX de fechamento (a mesma do formulário de operação).

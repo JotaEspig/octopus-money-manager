@@ -32,7 +32,7 @@ function ModuleNotice({ module, status }: { module: Module; status: ModuleStatus
 }
 
 /**
- * Visão geral: o patrimônio somando as duas planilhas. Só leitura — lançar e
+ * Visão geral: o patrimônio somando as duas áreas. Só leitura — lançar e
  * editar acontece dentro de cada área. Regras em `src/overview/overview.ts`.
  */
 export default function OverviewPage() {
@@ -151,7 +151,7 @@ export default function OverviewPage() {
 
             <Panel title="Receitas e despesas (12 meses)">
               {o.flows.length === 0 ? (
-                <p className="py-6 text-center text-sm text-ink-muted">Vem da planilha de Finanças.</p>
+                <p className="py-6 text-center text-sm text-ink-muted">Vem da área de Finanças.</p>
               ) : (
                 <>
                   <MonthlyBars points={o.flows} />

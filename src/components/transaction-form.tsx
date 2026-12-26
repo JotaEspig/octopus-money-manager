@@ -307,7 +307,7 @@ export function TransactionForm({ edit, initialKind, initialAccountId }: { edit?
                   setDialog(null)
                 }}
               >
-                Recarregar a planilha
+                Recarregar os dados
               </button>
             ) : null}
           </Banner>

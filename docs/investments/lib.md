@@ -1,7 +1,7 @@
 # Comportamento — `src/investments/lib/`
 
-Sem regra de negócio aqui (essa mora em `domain/`) e sem chamada ao Sheets
-(essa mora em `sheets/`). Só as ferramentas que os dois usam.
+Sem regra de negócio aqui (essa mora em `domain/`) e sem acesso a dados (esse
+mora em `data/` e `src/db/`). Só ferramentas.
 
 ## `money.ts`
 
@@ -13,15 +13,14 @@ respeitada:
 meio-para-cima em valor absoluto, corrigindo o caso clássico em que `1.005` é
 representado como `1.00499999999999989`.
 
-`parseNumber` aceita `"1.234,56"` e `"1,234.56"` — o que vem da planilha varia
-conforme o modo de leitura, e adivinhar errado troca a casa decimal.
+`parseNumber` aceita `"1.234,56"` e `"1,234.56"` — o que é digitado ou
+importado varia, e adivinhar errado troca a casa decimal.
 
 ## `dates.ts`
 
-**ISO `yyyy-mm-dd` no código, `dd/mm/yyyy` na planilha.** Não misture: é nesse
-formato que o Sheets em pt_BR reconhece o texto como data em vez de guardar
-string. `fromSheetDate` também aceita o número serial (dias desde 30/12/1899,
-epoch herdada do Lotus 1-2-3).
+**ISO `yyyy-mm-dd` em todo lugar.** `today()` é o dia no fuso de São Paulo —
+era em UTC, e depois das 21h já devolvia o dia seguinte (corrigido na migração
+para o banco, quando o histórico passou a ser diário).
 
 ## `fx.ts`
 
@@ -33,6 +32,5 @@ próprias sobre qual PTAX usar. O campo no formulário é editável por isso.
 ## `schemas.ts`
 
 Zod compartilhado entre formulário e API. O ticker tem lista de permitidos
-porque tem forma conhecida e vira critério de busca nas fórmulas da planilha.
-Texto livre (nome, emissor, observação) **não** se bloqueia — a defesa ali é
-neutralizar na escrita, em `sheets/repositories.ts`.
+porque tem forma conhecida e vira a chave das operações e o ticker pedido às
+fontes de cotação. Texto livre (nome, emissor, observação) **não** se bloqueia.

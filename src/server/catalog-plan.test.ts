@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import type { Account, Category, Recurrence, Transaction } from '@/domain/types'
 import { InputError, NotFoundError } from '@/lib/errors'
 import { accountInputSchema, categoryInputSchema } from '@/lib/schemas'
-import { decodeRecurrence, decodeTransaction, encodeRecurrence, encodeTransaction } from '@/sheets/codec'
 import { applyToCatalog, planAccount, planCategory, type CatalogState } from './catalog-plan'
 
 const acct = (id: string, name: string, extra: Partial<Account> = {}): Account => ({
@@ -51,7 +50,6 @@ describe('planAccount — criar', () => {
     const c = planAccount(accountIn(), null, state(), deps)
     expect(c.accounts).toHaveLength(1)
     expect(c.accounts[0]).toMatchObject({ name: 'Nubank', kind: 'account', order: 4, currency: 'BRL', groupName: 'Conta corrente' })
-    expect(c.transactions).toHaveLength(0)
     expect(c.newTransactions).toHaveLength(0)
   })
 
@@ -81,18 +79,16 @@ describe('planAccount — criar', () => {
 })
 
 describe('planAccount — editar e renomear', () => {
-  it('renomear reescreve TODOS os lançamentos e recorrências que citam a conta (origem e destino) e os débitos vinculados', () => {
+  it('renomear grava só a própria conta (lançamentos citam por ID)', () => {
     const c = planAccount(accountIn({ name: 'Itaú Personnalité' }), 'bank', state(), deps)
-    expect(c.accounts.map((a) => a.id).sort()).toEqual(['bank', 'debit']) // a própria + o cartão de débito que a cita
-    expect(c.transactions.map((t) => t.id).sort()).toEqual(['a', 'c']) // 'c' cita como DESTINO
-    expect(c.recurrences.map((r) => r.id)).toEqual(['r'])
-    expect(c.transactions.every((t) => t.id !== 'b' && t.id !== 'd')).toBe(true)
+    expect(c.accounts.map((a) => a.id)).toEqual(['bank'])
+    expect(c.accounts[0]!.name).toBe('Itaú Personnalité')
+    expect(c.newTransactions).toHaveLength(0)
   })
 
   it('só arquivar/desarquivar NÃO reescreve nada além da conta', () => {
     const c = planAccount(accountIn({ name: 'Itaú', archived: true }), 'bank', state(), deps)
-    expect(c.transactions).toHaveLength(0)
-    expect(c.recurrences).toHaveLength(0)
+    expect(c.accounts.map((a) => a.id)).toEqual(['bank'])
     expect(c.archivedAccountIds.has('bank')).toBe(true)
     const back = planAccount(accountIn({ name: 'Itaú', archived: false }), 'bank', state({ archivedAccountIds: new Set(['bank']) }), deps)
     expect(back.archivedAccountIds.has('bank')).toBe(false)
@@ -131,22 +127,10 @@ describe('planCategory', () => {
     expect(() => planCategory(categoryIn({ name: 'Food', type: 'income' }), 'food', state(), deps)).toThrow(/mudar o tipo/)
   })
 
-  it('renomear a MÃE reescreve os lançamentos dela e das filhas, e as linhas das filhas ("Categoria pai")', () => {
-    const c = planCategory(categoryIn({ name: 'Alimentação' }), 'food', state(), deps)
-    expect(c.transactions.map((t) => t.id).sort()).toEqual(['a', 'b']) // 'a' é da filha Lunch, 'b' da própria mãe
-    expect(c.recurrences.map((r) => r.id)).toEqual(['r']) // a recorrência é da filha
-    expect(c.categories.map((x) => x.id).sort()).toEqual(['food', 'lunch'])
-  })
-
-  it('renomear a FILHA reescreve só os lançamentos dela', () => {
-    const c = planCategory(categoryIn({ name: 'Almoço', parentId: 'food' }), 'lunch', state(), deps)
-    expect(c.transactions.map((t) => t.id)).toEqual(['a'])
-    expect(c.categories.map((x) => x.id)).toEqual(['lunch'])
-  })
-
-  it('mover a filha para outra mãe reescreve os lançamentos dela', () => {
-    const c = planCategory(categoryIn({ name: 'Lunch', parentId: 'fun' }), 'lunch', state(), deps)
-    expect(c.transactions.map((t) => t.id)).toEqual(['a'])
+  it('renomear ou mover grava só a própria categoria (lançamentos citam por ID)', () => {
+    expect(planCategory(categoryIn({ name: 'Alimentação' }), 'food', state(), deps).categories.map((x) => x.id)).toEqual(['food'])
+    const moved = planCategory(categoryIn({ name: 'Lunch', parentId: 'fun' }), 'lunch', state(), deps)
+    expect(moved.categories).toEqual([expect.objectContaining({ id: 'lunch', parentId: 'fun' })])
   })
 
   it('categoria com subcategorias não vira subcategoria', () => {
@@ -155,58 +139,8 @@ describe('planCategory', () => {
 
   it('arquivar não reescreve lançamentos', () => {
     const c = planCategory(categoryIn({ name: 'Fun', archived: true }), 'fun', state(), deps)
-    expect(c.transactions).toHaveLength(0)
+    expect(c.newTransactions).toHaveLength(0)
     expect(c.archivedCategoryIds.has('fun')).toBe(true)
-  })
-})
-
-describe('a cascata é COMPLETA: depois do renome, toda linha decodifica contra o catálogo novo', () => {
-  /** Escreve cada lançamento: os reescritos com o catálogo NOVO, os demais como estavam (catálogo antigo). */
-  function rowsAfter(change: ReturnType<typeof planAccount>, st: CatalogState, newAccounts: Account[], newCategories: Category[]) {
-    const rewritten = new Map(change.transactions.map((t) => [t.id, t]))
-    const rows = st.transactions.map((t) =>
-      rewritten.has(t.id)
-        ? encodeTransaction(rewritten.get(t.id)!, { accounts: newAccounts, categories: newCategories }, { updatedAt: 'T' })
-        : encodeTransaction(t, { accounts: st.accounts, categories: st.categories }, { updatedAt: 'T' }),
-    )
-    const recRewritten = new Map(change.recurrences.map((r) => [r.id, r]))
-    const recRows = st.recurrences.map((r) =>
-      recRewritten.has(r.id)
-        ? encodeRecurrence(recRewritten.get(r.id)!, { accounts: newAccounts, categories: newCategories }, { updatedAt: 'T' })
-        : encodeRecurrence(r, { accounts: st.accounts, categories: st.categories }, { updatedAt: 'T' }),
-    )
-    return { rows, recRows }
-  }
-
-  it('renomear conta', () => {
-    const st = state()
-    const change = planAccount(accountIn({ name: 'Banco Novo' }), 'bank', st, deps)
-    const accounts = applyToCatalog(st.accounts, change.accounts)
-    const { rows, recRows } = rowsAfter(change, st, accounts, [...st.categories])
-    for (const r of rows) expect(decodeTransaction(r, { accounts, categories: st.categories }).errors).toEqual([])
-    for (const r of recRows) expect(decodeRecurrence(r, { accounts, categories: st.categories }).errors).toEqual([])
-  })
-
-  it('SEM a cascata os lançamentos quebrariam (prova de que o teste detecta o problema)', () => {
-    const st = state()
-    const change = planAccount(accountIn({ name: 'Banco Novo' }), 'bank', st, deps)
-    const accounts = applyToCatalog(st.accounts, change.accounts)
-    const stale = encodeTransaction(st.transactions[0]!, { accounts: st.accounts, categories: st.categories }, { updatedAt: 'T' }) // não reescrita
-    expect(decodeTransaction(stale, { accounts, categories: st.categories }).errors.join()).toMatch(/Conta "Itaú" não existe/)
-  })
-
-  it('renomear categoria-mãe (afeta as filhas) e mover filha', () => {
-    const st = state()
-    const rename = planCategory(categoryIn({ name: 'Alimentação' }), 'food', st, deps)
-    const cats = applyToCatalog(st.categories, rename.categories)
-    const { rows, recRows } = rowsAfter(rename, st, [...st.accounts], cats)
-    for (const r of rows) expect(decodeTransaction(r, { accounts: st.accounts, categories: cats }).errors).toEqual([])
-    for (const r of recRows) expect(decodeRecurrence(r, { accounts: st.accounts, categories: cats }).errors).toEqual([])
-
-    const move = planCategory(categoryIn({ name: 'Lunch', parentId: 'fun' }), 'lunch', st, deps)
-    const cats2 = applyToCatalog(st.categories, move.categories)
-    const moved = rowsAfter(move, st, [...st.accounts], cats2)
-    for (const r of moved.rows) expect(decodeTransaction(r, { accounts: st.accounts, categories: cats2 }).errors).toEqual([])
   })
 })
 

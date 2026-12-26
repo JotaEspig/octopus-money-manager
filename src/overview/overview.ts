@@ -4,7 +4,7 @@ import { addMonths, monthOf } from '@/lib/dates'
 import { toCents } from '@/lib/money'
 
 /**
- * Visão geral: o patrimônio somando as DUAS planilhas. Só lê — cada número
+ * Visão geral: o patrimônio somando as DUAS áreas. Só lê — cada número
  * vem da autoridade do seu módulo (`src/domain/` para finanças,
  * `src/investments/domain/` para a carteira); aqui só se junta.
  *
@@ -18,7 +18,7 @@ import { toCents } from '@/lib/money'
  *   carteira pelo último snapshot da aba Histórico dentro do mês. Mês sem
  *   snapshot fica `null` — não se inventa valor. O mês corrente usa o valor de
  *   agora dos dois lados.
- * - Módulo sem planilha configurada não entra (nem como zero) e a tela avisa.
+ * - Área sem dados não entra (nem como zero) e a tela avisa.
  */
 
 export interface FinanceInput {

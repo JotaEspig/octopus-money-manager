@@ -18,7 +18,7 @@ import {
  * O mesmo schema roda nos dois lados de propósito: a interface não é uma
  * camada de conveniência sobre uma API permissiva — o que o formulário recusa,
  * a rota também recusa, e uma chamada direta por curl não consegue gravar
- * lixo na planilha.
+ * lixo no banco.
  */
 
 const isoDate = z
@@ -30,9 +30,8 @@ const isoDate = z
  *
  * Aqui uma lista de permitidos É a ferramenta certa, porque o campo tem forma
  * conhecida: `AAPL`, `PETR4`, `BRK.B`, `RF-CDB-BANCO-XP-2028`. Um ticker com
- * `=` não é um ticker digitado errado, é lixo. E este valor vira critério de
- * busca nas fórmulas da planilha — caractere estranho aqui quebra o `SUMIFS`
- * que monta a posição.
+ * `=` não é um ticker digitado errado, é lixo. E este valor vira a chave das
+ * operações e o ticker pedido às fontes de cotação.
  *
  * Para texto livre (nome, emissor, observação) a resposta é outra: neutralizar
  * na escrita, não bloquear. Ver `escapeSheetsFormula` em `sheets/repositories`.

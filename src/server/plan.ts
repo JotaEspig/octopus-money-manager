@@ -76,7 +76,7 @@ export function planCreate(input: CreateTransactionInput, catalog: Catalog, deps
     return { transactions, recurrence: null }
   }
 
-  // Recorrência mensal: regra + a primeira ocorrência, no mesmo padrão de ID do Apps Script.
+  // Recorrência mensal: regra + a primeira ocorrência, no mesmo padrão de ID de `src/domain/recurrences.ts`.
   if (input.repeatMonthly && (input.kind === 'income' || input.kind === 'expense' || input.kind === 'transfer')) {
     const ruleId = deps.newId()
     const first: Transaction = {
@@ -116,20 +116,20 @@ export function planCreate(input: CreateTransactionInput, catalog: Catalog, deps
 }
 
 /**
- * Concorrência otimista: o app leva de volta o carimbo que leu. Se a linha foi
- * alterada na planilha desde então, recusa em vez de sobrescrever. Carimbo
+ * Concorrência otimista: o app leva de volta o carimbo que leu. Se o registro
+ * foi alterado desde então (outra aba, o agente), recusa em vez de sobrescrever. Carimbo
  * vazio (chamada sem app) não checa.
  */
 export function assertUnchanged(expected: string, current: string | undefined): void {
   if (expected && current && current !== expected) {
-    throw new ConflictError('Este lançamento foi alterado na planilha depois que você o abriu. Recarregue e tente de novo.')
+    throw new ConflictError('Este lançamento foi alterado (em outra aba ou pelo agente) depois que você o abriu. Recarregue e tente de novo.')
   }
 }
 
 /**
  * Edição de UM lançamento (numa compra parcelada, só aquela parcela). Mantém
- * parcela, recorrência e origem. Lança `ConflictError` se a linha mudou na
- * planilha depois que o app a leu.
+ * parcela, recorrência e origem. Lança `ConflictError` se o registro mudou
+ * depois que o app o leu.
  */
 export function planUpdate(
   id: string,
@@ -138,7 +138,7 @@ export function planUpdate(
   currentStamp: string | undefined,
   catalog: Catalog,
 ): Transaction {
-  if (!existing) throw new NotFoundError('Este lançamento não existe mais (foi apagado na planilha?). Recarregue o app.')
+  if (!existing) throw new NotFoundError('Este lançamento não existe mais (foi excluído?). Recarregue o app.')
   assertUnchanged(input.expectedUpdatedAt, currentStamp)
   requireAccount(catalog, input.accountId, 'A conta', true)
   if (input.kind === 'transfer' && input.toAccountId) requireAccount(catalog, input.toAccountId, 'A conta de destino', true)
@@ -182,14 +182,14 @@ export function planPayCard(input: PayCardInput, catalog: Catalog): CreateTransa
 /**
  * Edição de uma recorrência: valor, descrição, próxima data, término e se está
  * ativa. Conta e categoria ficam como foram criadas. Encerrar = `active: false`
- * (o Apps Script para de gerar; os lançamentos já gerados continuam).
+ * (o app para de gerar; os lançamentos já gerados continuam).
  */
 export function planUpdateRecurrence(
   input: UpdateRecurrenceInput,
   existing: Recurrence | undefined,
   currentStamp: string | undefined,
 ): { recurrence: Recurrence; inactive: boolean } {
-  if (!existing) throw new NotFoundError('Esta recorrência não existe mais (foi apagada na planilha?). Recarregue o app.')
+  if (!existing) throw new NotFoundError('Esta recorrência não existe mais (foi excluída?). Recarregue o app.')
   assertUnchanged(input.expectedUpdatedAt, currentStamp)
   return {
     inactive: !input.active,

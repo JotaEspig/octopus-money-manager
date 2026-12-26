@@ -1,6 +1,6 @@
 # `src/db/` — o banco do app (SQLite via libSQL + Drizzle)
 
-Plano, decisões e fases em [`docs/plano-migracao-banco.md`](../../docs/plano-migracao-banco.md).
+Regras e comportamento em [`docs/data.md`](../../docs/data.md).
 Este arquivo só mapeia.
 
 | Arquivo | O que é |
@@ -10,6 +10,8 @@ Este arquivo só mapeia.
 | `finance.ts` | Finanças nos tipos de `src/domain/` (`FinanceData` tem a forma de `SheetData`) |
 | `investments.ts` | Investimentos nos tipos de `src/investments/domain/` |
 | `market.ts` | Dados de mercado (preços reais, desdobramentos, CDI, IPCA, câmbio) |
+| `history.ts` | Histórico diário do patrimônio (cache) e o marcador da recuperação (`job_state`) |
+| `instance.ts` | `getDb()`: a conexão única do processo |
 
 ## Regras
 

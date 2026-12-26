@@ -1,6 +1,6 @@
 'use client'
 
-import { ArrowLeftRight, ExternalLink, FileSpreadsheet, List, LogOut } from 'lucide-react'
+import { ArrowLeftRight, ChartPie, ExternalLink, FileSpreadsheet, List, LogOut } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { LoginScreen, SpreadsheetScreen, disconnect, logout, useSession } from '@/components/connect-screens'
 import { SideNav, SideShell, sideAction } from '@/components/side-shell'
@@ -8,6 +8,7 @@ import { Banner } from '@/components/ui'
 
 const NAV = [
   { href: '/investimentos', label: 'Operações', icon: List, exact: true },
+  { href: '/investimentos/estatisticas', label: 'Estatísticas', icon: ChartPie },
   { href: '/investimentos/planilha', label: 'Planilha', icon: FileSpreadsheet },
 ] as const
 

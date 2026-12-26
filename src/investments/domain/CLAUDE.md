@@ -14,6 +14,7 @@ aqui. Este arquivo só mapeia.
 | `returns.ts` | XIRR, retorno simples, nativo vs. BRL |
 | `history.ts` | `missingHistoryMonths` |
 | `performance.ts` | Evolução × CDI: série do gráfico (rentabilidade acumulada), linha "mesmo dinheiro no CDI" do MCP, rentabilidade ponderada pelo tempo, CAGR |
+| `insights.ts` | Leituras extras da tela Estatísticas: fluxo mensal (compras, vendas, proventos), exposição por moeda, concentração |
 
 Cada um tem seu `.test.ts` ao lado.
 

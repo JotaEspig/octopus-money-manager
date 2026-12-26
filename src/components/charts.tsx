@@ -3,6 +3,7 @@
 import { useId } from 'react'
 import { formatBRL } from '@/lib/money'
 import { monthShort } from '@/lib/format'
+import { cx } from './ui'
 
 /**
  * Gráficos em SVG puro — sem biblioteca. São poucos, simples e dependem só de
@@ -156,15 +157,40 @@ export interface Series {
  * carteira). Mês sem valor (`null`) interrompe a linha — não se liga um ponto
  * conhecido a outro por cima de um buraco.
  */
-export function MultiLineChart({ months, series, width = 1100, height = 260 }: { months: string[]; series: Series[]; width?: number; height?: number }) {
+export function MultiLineChart({
+  months,
+  series,
+  width = 1100,
+  height = 260,
+  labelOf = monthShort,
+  format = formatBRL,
+  sensitive = true,
+  baseline = 'zero',
+}: {
+  /** Um rótulo por ponto (`AAAA-MM` por padrão; datas com `labelOf` próprio). */
+  months: string[]
+  series: Series[]
+  width?: number
+  height?: number
+  labelOf?: (key: string) => string
+  /** Formata o valor do ponto (centavos → R$ por padrão). */
+  format?: (value: number) => string
+  /** Valor em dinheiro: some no modo "ocultar valores" (classe `money`). */
+  sensitive?: boolean
+  /** `auto`: o eixo segue a faixa dos dados (diferença entre linhas próximas fica visível). */
+  baseline?: 'zero' | 'auto'
+}) {
   // A proporção do viewBox decide o tamanho do texto: largo, para painéis de largura inteira.
   const W = width
   const H = height
   const pad = { l: 8, r: 8, t: 22, b: 26 }
   const known = series.flatMap((s) => s.points.filter((v): v is number => v !== null))
   if (known.length < 2) return <p className="py-6 text-center text-sm text-ink-muted">Ainda não há histórico suficiente.</p>
-  const min = Math.min(0, ...known)
-  const max = Math.max(1, ...known)
+  const lo = Math.min(...known)
+  const hi = Math.max(...known)
+  const margin = (hi - lo) * 0.08 || Math.abs(hi) * 0.05 || 1
+  const min = baseline === 'zero' ? Math.min(0, lo) : lo - margin
+  const max = baseline === 'zero' ? Math.max(1, hi) : hi + margin
   const span = max - min || 1
   const x = (i: number) => pad.l + ((W - pad.l - pad.r) * i) / Math.max(months.length - 1, 1)
   const y = (v: number) => pad.t + (H - pad.t - pad.b) * (1 - (v - min) / span)
@@ -186,7 +212,7 @@ export function MultiLineChart({ months, series, width = 1100, height = 260 }: {
 
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={`Evolução: ${series.map((s) => s.label).join(', ')}`}>
-      <line x1={pad.l} x2={W - pad.r} y1={y(0)} y2={y(0)} stroke="var(--color-border)" strokeDasharray="3 4" />
+      {min <= 0 && max >= 0 ? <line x1={pad.l} x2={W - pad.r} y1={y(0)} y2={y(0)} stroke="var(--color-border)" strokeDasharray="3 4" /> : null}
       {series.map((s) =>
         segments(s.points).map((d, i) => (
           <path key={`${s.label}-${i}`} d={d} fill="none" stroke={s.color} strokeWidth={s.emphasis ? 2.5 : 1.75} strokeLinejoin="round" strokeLinecap="round" />
@@ -196,7 +222,7 @@ export function MultiLineChart({ months, series, width = 1100, height = 260 }: {
         s.points.map((v, i) =>
           v === null ? null : (
             <circle key={`${s.label}-p${i}`} cx={x(i)} cy={y(v)} r={i === months.length - 1 ? 3.5 : s.emphasis ? 2 : 1.5} fill={s.color}>
-              <title>{`${monthShort(months[i]!)} — ${s.label}: ${formatBRL(v)}`}</title>
+              <title>{`${labelOf(months[i]!)} — ${s.label}: ${format(v)}`}</title>
             </circle>
           ),
         ),
@@ -204,7 +230,7 @@ export function MultiLineChart({ months, series, width = 1100, height = 260 }: {
       {months.map((m, i) =>
         i % Math.ceil(months.length / 8) === 0 || i === months.length - 1 ? (
           <text key={m} x={x(i)} y={H - 8} textAnchor={i === 0 ? 'start' : i === months.length - 1 ? 'end' : 'middle'} className="fill-ink-muted text-[11px]">
-            {monthShort(m)}
+            {labelOf(m)}
           </text>
         ) : null,
       )}
@@ -213,8 +239,8 @@ export function MultiLineChart({ months, series, width = 1100, height = 260 }: {
         .map((s) => {
           const last = s.points[s.points.length - 1]
           return last === null || last === undefined ? null : (
-            <text key={`${s.label}-v`} x={W - pad.r} y={y(last) - 9} textAnchor="end" className="tabular fill-ink text-[12px] font-semibold">
-              {formatBRL(last)}
+            <text key={`${s.label}-v`} x={W - pad.r} y={y(last) - 9} textAnchor="end" className={cx('tabular fill-ink text-[12px] font-semibold', sensitive && 'money')}>
+              {format(last)}
             </text>
           )
         })}

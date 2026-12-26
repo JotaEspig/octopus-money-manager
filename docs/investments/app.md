@@ -2,19 +2,36 @@
 
 ## A decisão que define esta pasta
 
-**A interface NÃO tem dashboard, e isso é deliberado.** O painel é a planilha.
-Duplicar gráfico e alocação aqui significaria manter dois lugares que calculam a
-mesma coisa e divergem no arredondamento. O botão "Abrir planilha" resolve
-melhor. Se pedirem um dashboard, questione antes de construir.
+**Os números vêm de `src/investments/domain/`, nunca da tela.** A planilha tem o
+Painel (fórmulas); o app tem a tela **Estatísticas** (`estatisticas/`), pedida
+pelo usuário em 2026-12-26 como o Painel "mais bonito e refinado". Para os dois
+não divergirem, a tela não calcula nada: `/api/investimentos/stats` chama
+`loadInvestmentStats` (`src/investments/sheets/stats.ts`), que só junta funções
+do domínio — as mesmas do MCP e as que `inv:verify` compara com o Painel. Número
+novo na tela = função nova no domínio, com teste.
 
-A interface é um **livro-caixa**: cadastrar operação, conferir o que entrou,
-desfazer erro de digitação, exportar. Mais nada.
+O que a tela mostra: patrimônio, resultado, rentabilidade × CDI (acumulada em %
+e "mesmo dinheiro no CDI" em R$, 12 meses e desde o início, CAGR e XIRR),
+alocação por classe e por objetivo contra a meta (desvio e rendimento por
+janela), aportes/vendas/proventos por mês, exposição por moeda, concentração
+nas 5 maiores, patrimônio × aportado e a tabela de posições (ordenável, filtro
+por classe). Tem "Ocultar valores" (classe CSS `money`), como o modo
+privacidade do Painel; percentuais continuam visíveis.
 
-A exceção consciente é a **Visão geral** (`src/app/visao-geral/`, regra em
-`docs/overview.md`): ela mostra só o TOTAL da carteira e a divisão por classe,
-lidos de `loadPortfolio` (a autoridade em `src/investments/domain/`), mais o
-histórico já gravado na aba Histórico. Nada de fórmula ou alocação recalculada
-ali — o detalhe continua sendo a planilha.
+Detalhes de apresentação que são regra:
+
+- Com histórico mais curto que a janela, total, 5 anos e 12 meses coincidem
+  (`categoryReturns`): o seletor de janela some e a tela diz por quê.
+- O fluxo mensal começa no primeiro mês com operação (mínimo 6 meses).
+- Renda fixa não mostra quantidade, preço médio nem cotação (são unidades de
+  R$ 1, sem leitura útil).
+
+A tela **Operações** continua um livro-caixa: cadastrar operação, conferir o
+que entrou, desfazer erro de digitação, exportar.
+
+A **Visão geral** (`src/app/visao-geral/`, regra em `docs/overview.md`) usa só
+o TOTAL da carteira e a divisão por classe, lidos de `loadPortfolio`, mais o
+histórico já gravado na aba Histórico.
 
 ## Convenções das rotas
 

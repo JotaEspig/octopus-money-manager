@@ -16,6 +16,7 @@ está no `CLAUDE.md` da raiz. Este arquivo só mapeia.
 | `export.ts` | Snapshot fiel em JSON/CSV |
 | `portfolio.ts` | Ponto único onde planilha vira carteira |
 | `diagnose.ts` | Diagnóstico da tela Investimentos → Planilha |
+| `stats.ts` | Junta o domínio para a tela Estatísticas (sem calcular nada) |
 | `client.ts` | Reexporta o contexto de `@/sheets/client` + `explainSheetsError` |
 | `connect.ts` | Criar/adotar a planilha pelo app; trava contra script colado à mão |
 | `script.ts` | Alvo do instalador de Apps Script (`Config` por nome de chave) |

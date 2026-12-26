@@ -9,6 +9,7 @@ não aqui. Este arquivo só mapeia.
 |---|---|
 | `layout.tsx` | Casca da área (`InvestmentsShell`): confere login/planilha, menu lateral |
 | `page.tsx` | Operações: o livro-caixa (cadastrar, conferir, desfazer, exportar) |
+| `estatisticas/` | Estatísticas: o Painel refinado (`src/investments/components/stats-view.tsx`) |
 | `planilha/` | Diagnóstico, (re)instalação da estrutura e do Apps Script |
 
 Rotas de API ficam em `src/app/api/investimentos/`:
@@ -19,6 +20,7 @@ Rotas de API ficam em `src/app/api/investimentos/`:
 | `assets/` | Ativos e contratos de renda fixa para o formulário |
 | `fx/` | Cotação de câmbio (PTAX) |
 | `portfolio/`, `portfolio/performance/` | Leitura da carteira |
+| `stats/` | Tudo da tela Estatísticas (`src/investments/sheets/stats.ts`) |
 | `export/` | Snapshot JSON/CSV |
 | `sheet/` | Diagnóstico (GET) e instalação da estrutura (POST) |
 | `sheet/script/` | Instala/atualiza o Apps Script pela API |
@@ -37,5 +39,6 @@ Componentes ficam em `src/investments/components/` (`form.tsx`,
 
 **Nova rota de API**: seguir convenções em `docs/investments/app.md`.
 
-**Pediram um dashboard ou gráfico aqui**: ver `docs/investments/app.md` antes de construir.
-O total consolidado já existe na Visão geral (`src/app/visao-geral/`).
+**Novo número ou gráfico em Estatísticas**: função pura em `src/investments/domain/`
+(com teste) → `loadInvestmentStats` → `stats-view.tsx`. Nunca calcule na tela.
+O total consolidado com finanças é a Visão geral (`src/app/visao-geral/`).

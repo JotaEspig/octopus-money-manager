@@ -1,43 +1,11 @@
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { openTestDb, type OpenDb } from '@/db/client'
 import { ensureUser, inTransaction } from '@/db/finance'
 import { saveAssets, saveContracts, saveTrades } from '@/db/investments'
 import { getSeries, readCdi, readFx, readIpca, readPrices, readSplits } from '@/db/market'
 import type { Asset, FixedIncomeContract, Trade } from '@/investments/domain/types'
-import { syncFx, syncMarketForUser, type MarketDeps } from './sync'
-
-const fixture = (name: string) => readFileSync(resolve(import.meta.dirname, 'fixtures', name), 'utf8')
-
-/** Fonte falsa: responde com as gravações reais e anota cada URL pedida. */
-function fakeMarket(overrides: { yahoo?: Record<string, string | number> } = {}) {
-  const calls: string[] = []
-  const yahoo: Record<string, string | number> = {
-    'WEGE3.SA': 'yahoo-wege3.json',
-    'VUAA.L': 'yahoo-vuaa-l.json',
-    NVDA: 'yahoo-nvda-split.json',
-    'HKDBRL=X': 'yahoo-hkdbrl.json',
-    ...overrides.yahoo,
-  }
-  const fetch = async (url: string) => {
-    calls.push(url)
-    const json = (body: string, status = 200) => new Response(body, { status, headers: { 'Content-Type': 'application/json' } })
-    const u = new URL(url)
-    if (u.host === 'query1.finance.yahoo.com') {
-      const symbol = decodeURIComponent(u.pathname.split('/').pop()!)
-      const hit = yahoo[symbol]
-      if (typeof hit === 'number') return json('{}', hit)
-      return hit ? json(fixture(hit)) : json(fixture('yahoo-not-found.json'), 404)
-    }
-    if (u.host === 'brapi.dev') return json(fixture('brapi-petr4.json').replaceAll('PETR4', 'WEGE3'))
-    if (url.includes('sgs.12/')) return json(fixture('bcb-cdi.json'))
-    if (url.includes('sgs.433/')) return json(fixture('bcb-ipca.json'))
-    if (u.host === 'olinda.bcb.gov.br') return json(url.includes("'USD'") ? fixture('bcb-ptax-usd.json') : '{"value":[]}')
-    throw new Error(`URL inesperada no teste: ${url}`)
-  }
-  return { calls, deps: { fetch, now: new Date('2026-12-24T22:00:00Z'), backoffMs: 0 } satisfies MarketDeps }
-}
+import { syncFx, syncMarketForUser } from './sync'
+import { fakeMarket } from './testing'
 
 const T = '2026-12-24T12:00:00.000Z'
 const wege: Asset = { symbol: 'WEGE3', name: 'WEG', assetClass: 'br_stock', currency: 'BRL', broker: '', objective: 'growth', exchange: 'b3' }

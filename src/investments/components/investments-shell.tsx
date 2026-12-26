@@ -1,6 +1,6 @@
 'use client'
 
-import { ChartPie, List, LogOut } from 'lucide-react'
+import { ChartPie, List, LogOut, SlidersHorizontal } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { LoginScreen, logout, useSession } from '@/components/connect-screens'
 import { SideNav, SideShell, sideAction } from '@/components/side-shell'
@@ -9,6 +9,7 @@ import { Banner } from '@/components/ui'
 const NAV = [
   { href: '/investimentos', label: 'Operações', icon: List, exact: true },
   { href: '/investimentos/estatisticas', label: 'Estatísticas', icon: ChartPie },
+  { href: '/investimentos/cadastro', label: 'Cadastro', icon: SlidersHorizontal },
 ] as const
 
 /**

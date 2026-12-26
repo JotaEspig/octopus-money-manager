@@ -7,10 +7,10 @@ não aqui. Este arquivo só mapeia.
 
 | Caminho | O que é |
 |---|---|
-| `layout.tsx` | Casca da área (`InvestmentsShell`): confere login/planilha, menu lateral |
+| `layout.tsx` | Casca da área (`InvestmentsShell`): confere o login, menu lateral |
 | `page.tsx` | Operações: o livro-caixa (cadastrar, conferir, desfazer, exportar) |
 | `estatisticas/` | Estatísticas: o Painel refinado (`src/investments/components/stats-view.tsx`) |
-| `planilha/` | Diagnóstico, (re)instalação da estrutura e do Apps Script |
+| `cadastro/` | Metas de alocação, edição de ativos e contratos (o que antes se editava na planilha) |
 
 Rotas de API ficam em `src/app/api/investimentos/`:
 
@@ -20,22 +20,23 @@ Rotas de API ficam em `src/app/api/investimentos/`:
 | `assets/` | Ativos e contratos de renda fixa para o formulário |
 | `fx/` | Cotação de câmbio (PTAX) |
 | `portfolio/`, `portfolio/performance/` | Leitura da carteira |
-| `stats/` | Tudo da tela Estatísticas (`src/investments/sheets/stats.ts`) |
-| `export/` | Snapshot JSON/CSV |
-| `sheet/` | Diagnóstico (GET) e instalação da estrutura (POST) |
-| `sheet/script/` | Instala/atualiza o Apps Script pela API |
+| `stats/` | Tudo da tela Estatísticas (`src/investments/data/stats.ts`) |
+| `export/` | JSON com todas as tabelas, ou uma em CSV |
+| `registry/`, `assets/[symbol]/`, `contracts/[symbol]/`, `targets/` | Cadastro |
 
-Toda rota pega a planilha por `investmentsSheets()` (`src/server/request.ts`),
-que lê a sessão do login com Google. Criar/escolher a planilha é
-`/api/spreadsheet` com `module: 'investments'`.
+Toda rota pega o banco e o usuário por `currentUser()` (`src/server/request.ts`),
+que também põe o dia em dia (`ensureCaughtUp`). Leitura e escrita ficam em
+`src/investments/data/` (`load.ts`, `commands.ts`, `stats.ts`, `tables.ts`).
 
 Componentes ficam em `src/investments/components/` (`form.tsx`,
-`trade-form.tsx`, `export-panel.tsx`, `shell.tsx`, `investments-shell.tsx`).
+`trade-form.tsx`, `export-panel.tsx`, `shell.tsx`, `investments-shell.tsx`,
+`stats-view.tsx`).
 
 ## Pedidos comuns
 
 **Novo campo no formulário de operação**: `src/investments/lib/schemas.ts` →
-`src/investments/components/trade-form.tsx` → rota em `api/investimentos/trades/`.
+`src/investments/components/trade-form.tsx` → `src/investments/data/commands.ts`
+→ coluna em `src/db/schema.ts` (com `npm run db:generate`).
 
 **Nova rota de API**: seguir convenções em `docs/investments/app.md`.
 

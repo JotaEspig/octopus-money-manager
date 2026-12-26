@@ -94,10 +94,10 @@ export default function OverviewPage() {
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <StatCard label="Patrimônio total" hint="Saldo das contas + valor da carteira">
-              <Money cents={o.totalCents} tone="auto" />
+              <Money cents={o.totalCents} signed />
             </StatCard>
             <StatCard label="Finanças" hint={o.debtsCents < 0 ? `Já descontadas dívidas de cartão e contas negativas` : 'Saldo de todas as contas'}>
-              {o.financeCents === null ? <span className="text-ink-muted">—</span> : <Money cents={o.financeCents} tone="auto" />}
+              {o.financeCents === null ? <span className="text-ink-muted">—</span> : <Money cents={o.financeCents} signed />}
             </StatCard>
             <StatCard label="Investimentos" hint="Valor de mercado da carteira, em reais">
               {o.investmentsCents === null ? <span className="text-ink-muted">—</span> : <Money cents={o.investmentsCents} />}

@@ -38,6 +38,12 @@ export const driveBackup = sqliteTable('drive_backup', {
     .primaryKey()
     .references(() => users.id, { onDelete: 'cascade' }),
   connectedAt: text('connected_at').notNull(),
+  /**
+   * Refresh token do Drive (autorização incremental), CIFRADO com
+   * `MONEY_SESSION_SECRET` — é o que deixa o backup semanal rodar sem ninguém
+   * no app. Só serve para `drive.file`: os arquivos que o app criou.
+   */
+  refreshTokenEnc: text('refresh_token_enc'),
   folderId: text('folder_id'),
   lastBackupAt: text('last_backup_at'),
   lastFileId: text('last_file_id'),

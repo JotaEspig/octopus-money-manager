@@ -1,0 +1,1 @@
+ALTER TABLE `drive_backup` ADD `refresh_token_enc` text;

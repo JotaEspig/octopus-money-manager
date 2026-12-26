@@ -27,7 +27,7 @@ export const AREAS: Record<Area, { label: string; href: string; icon: LucideIcon
     label: 'Investimentos',
     href: '/investimentos',
     icon: ChartNoAxesCombined,
-    description: 'Operações da carteira e a planilha que calcula tudo.',
+    description: 'Operações, estatísticas e cadastro da carteira.',
   },
 }
 

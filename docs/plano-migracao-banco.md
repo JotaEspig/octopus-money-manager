@@ -247,7 +247,7 @@ guarda uma cópia local do banco atual.
 | 3. Recuperação ✅ | `job_state`, recorrências, valorização diária (`valueAt` no domínio), `dirty_from` em gravações retroativas | 3–4 dias |
 | 4. Importação ✅ | Importador + relatório de conferência, com dry-run | 2–3 dias |
 | 5. Troca ✅ | Rotas, Visão geral, Estatísticas e os dois MCPs lendo do banco; telas de configuração de planilha saem | 3–4 dias |
-| 6. Drive | Conectar (escopo incremental), backup automático/manual, retenção, restauração | 2–3 dias |
+| 6. Drive ✅ | Conectar (escopo incremental), backup automático/manual, retenção, restauração | 2–3 dias |
 | 7. Limpeza | Remove `src/sheets`, `src/investments/sheets`, `apps-script/`, scripts `verify`/`inv:*`, Picker e `script.projects`; atualiza docs | 2 dias |
 
 **Total: 3 a 4 semanas** de trabalho focado. As fases 1–4 não mudam nada para

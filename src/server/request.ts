@@ -8,6 +8,7 @@ import { createContext, type SheetsContext } from '@/sheets/client'
 import type { Db } from '@/db/client'
 import { ensureUser } from '@/db/finance'
 import { getDb } from '@/db/instance'
+import { backupOnAccess } from '@/backup/service'
 import { ensureCaughtUp } from './catch-up'
 import { googleIdentity } from './identity'
 import { SESSION_COOKIE, SESSION_MAX_AGE, openSession, sealSession, type Session } from './session'
@@ -97,8 +98,21 @@ export async function currentUser(options: { catchUp?: boolean } = {}): Promise<
     await ensureUser(db, { id: userId, email: session.email })
     known.add(userId)
   }
-  if (options.catchUp !== false) await ensureCaughtUp(db, userId)
+  if (options.catchUp !== false) {
+    await ensureCaughtUp(db, userId)
+    backupOnEntry(db, userId)
+  }
   return { db, userId, email: session.email, session }
+}
+
+const backedUpOn = new Map<string, string>()
+
+/** Backup no Drive ao entrar (no máximo um por dia): em segundo plano, nunca atrasa a resposta. */
+function backupOnEntry(db: Db, userId: string): void {
+  const day = new Date().toISOString().slice(0, 10)
+  if (backedUpOn.get(userId) === day) return
+  backedUpOn.set(userId, day)
+  void backupOnAccess(db, userId)
 }
 
 /** Roda `fn` no escopo do usuário da requisição (finanças: `commands.ts`, `getData`). */

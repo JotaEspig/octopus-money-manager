@@ -3,6 +3,7 @@
 import { ArrowRight, LogOut } from 'lucide-react'
 import Link from 'next/link'
 import { LoginScreen, PRODUCT, logout, useSession } from '@/components/connect-screens'
+import { DriveCard } from '@/components/drive-card'
 import { AREAS, type Area } from '@/components/side-shell'
 import { Banner } from '@/components/ui'
 
@@ -72,6 +73,10 @@ export default function HomePage() {
           )
         })}
       </nav>
+
+      <div className="mt-6">
+        <DriveCard />
+      </div>
     </div>
   )
 }

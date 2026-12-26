@@ -14,6 +14,7 @@ aqui e está arquivado.
 | `src/domain/` | Regras financeiras de FINANÇAS — autoridade sobre os números |
 | `src/db/` | **Em construção** (plano de migração): banco SQLite/Drizzle das duas áreas; migrações em `drizzle/` |
 | `src/market/` | **Em construção**: cotações (Yahoo, brapi), CDI/IPCA/PTAX (Banco Central) e a sincronização incremental |
+| `src/backup/` | Backup opcional no Google Drive (formato, retenção, conectar, restaurar) |
 | `src/investments/` | Módulo de INVESTIMENTOS inteiro: `domain/`, `sheets/`, `lib/`, `components/` (cada um com `CLAUDE.md`) |
 | `src/overview/` | Visão geral: soma as duas autoridades, sem recalcular (`docs/overview.md`) |
 | `src/import/` | Leitores de fontes externas (backup `.mmbak`) |

@@ -44,6 +44,7 @@ Ideias adiadas (orçamento etc.): `docs/ideas.md`.
 | `docs/import.md` | Formato do `.mmbak` e como conferir |
 | `docs/sheets.md` | Contrato da planilha de finanças, armadilhas do Sheets, edição manual |
 | `docs/ideas.md` | Ideias discutidas e deliberadamente NÃO implementadas (orçamento) |
+| `docs/plano-migracao-banco.md` | **Em andamento**: planilhas → banco SQLite próprio, recuperação ao abrir, backup no Drive |
 | `docs/apps-script.md` | O script de finanças, instalação, duplicação com `schema.ts` |
 | `docs/mcp.md` | Servidores MCP: ferramentas, regras de escrita, instalação |
 | `docs/exchange.md` | Formato JSON de exportação/importação e suas regras |

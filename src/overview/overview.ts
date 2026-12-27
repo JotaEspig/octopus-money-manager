@@ -1,4 +1,5 @@
 import { accountOverview, monthlySeries, netWorthSeries } from '@/domain/reports'
+import type { FxTable } from '@/domain/fx'
 import type { Account, AccountKind, Transaction } from '@/domain/types'
 import { addMonths, monthOf } from '@/lib/dates'
 import { toCents } from '@/lib/money'
@@ -25,6 +26,8 @@ export interface FinanceInput {
   accounts: readonly Account[]
   archivedAccountIds: ReadonlySet<string>
   transactions: readonly Transaction[]
+  /** Cotações das moedas das contas: conta em dólar entra em reais. */
+  fx?: FxTable
 }
 
 export interface InvestmentsInput {
@@ -94,7 +97,7 @@ export function buildOverview(
 ): Overview {
   const currentMonth = monthOf(today)
 
-  const accountsNow = finance ? accountOverview(finance.accounts, finance.archivedAccountIds, finance.transactions, today) : null
+  const accountsNow = finance ? accountOverview(finance.accounts, finance.archivedAccountIds, finance.transactions, today, finance.fx) : null
   const financeCents = accountsNow ? accountsNow.netWorthCents : null
   const investmentsCents = investments ? toCents(investments.totalBRL) : null
 
@@ -102,9 +105,9 @@ export function buildOverview(
   if (accountsNow) {
     const byGroup = new Map<string, number>()
     for (const row of accountsNow.rows) {
-      if (row.balanceCents <= 0) continue
+      if (row.balanceBrlCents <= 0) continue
       const group = KIND_GROUP[row.account.kind]
-      byGroup.set(group, (byGroup.get(group) ?? 0) + row.balanceCents)
+      byGroup.set(group, (byGroup.get(group) ?? 0) + row.balanceBrlCents)
     }
     for (const [label, cents] of byGroup) composition.push({ module: 'finance', label, cents })
   }
@@ -116,7 +119,7 @@ export function buildOverview(
   }
   composition.sort((a, b) => b.cents - a.cents)
 
-  const financeSeries = finance ? netWorthSeries(finance.transactions, currentMonth, months) : null
+  const financeSeries = finance ? netWorthSeries(finance.transactions, currentMonth, months, { accounts: finance.accounts, fx: finance.fx ?? {} }) : null
   const snapshots = investments ? lastSnapshotByMonth(investments.history) : null
 
   const series: OverviewPoint[] = Array.from({ length: months }, (_, i) => {

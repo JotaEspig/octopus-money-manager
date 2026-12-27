@@ -87,9 +87,17 @@ export interface ContractOption {
   issuer: string
 }
 
+/** Conta de investimento do Finanças: o caixa de uma corretora. */
+export interface BrokerAccount {
+  id: string
+  name: string
+  archived: boolean
+}
+
 export interface TradeFormProps {
   assets: Asset[]
   contracts: ContractOption[]
+  brokerAccounts: BrokerAccount[]
   onSubmitted: () => void
 }
 
@@ -103,6 +111,11 @@ interface FormState {
   fees: string
   fxRate: string
   note: string
+  /**
+   * Conta da corretora. Vazia até o usuário escolher — sem padrão, como a
+   * classe: um palpite silencioso tira dinheiro do caixa errado.
+   */
+  accountId: string
   newSymbol: string
   newName: string
   /**
@@ -117,7 +130,6 @@ interface FormState {
    * sempre B3. Volta ao padrão da classe sempre que a classe muda.
    */
   newExchange: Exchange
-  newBroker: string
   /**
    * Sugerido automaticamente quando a classe tem regra (FII), mas sempre
    * editável — nunca fica travado, e a sugestão não muda sozinha depois que o
@@ -147,12 +159,12 @@ const INITIAL: FormState = {
   fees: '0',
   fxRate: '',
   note: '',
+  accountId: '',
   newSymbol: '',
   newName: '',
   newClass: '',
   newExchange: 'us',
   newObjective: '',
-  newBroker: '',
   contractSymbol: '',
   contractName: '',
   contractIssuer: '',
@@ -174,7 +186,8 @@ function slugify(name: string): string {
   return slug ? `RF-${slug}`.slice(0, 40) : ''
 }
 
-export function TradeForm({ assets, contracts, onSubmitted }: TradeFormProps) {
+export function TradeForm({ assets, contracts, brokerAccounts, onSubmitted }: TradeFormProps) {
+  const activeAccounts = brokerAccounts.filter((account) => !account.archived)
   const [form, setForm] = useState<FormState>(INITIAL)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [message, setMessage] = useState<string | null>(null)
@@ -277,6 +290,7 @@ export function TradeForm({ assets, contracts, onSubmitted }: TradeFormProps) {
           fees: Number(form.fees || 0),
           fxRate: 1,
           note: form.note,
+          accountId: form.accountId,
         },
         ...(creatingContract
           ? {
@@ -310,6 +324,7 @@ export function TradeForm({ assets, contracts, onSubmitted }: TradeFormProps) {
         fees: Number(form.fees || 0),
         fxRate: needsFx ? Number(form.fxRate) : 1,
         note: form.note,
+        accountId: form.accountId,
       },
       ...(creatingAsset
         ? {
@@ -318,7 +333,6 @@ export function TradeForm({ assets, contracts, onSubmitted }: TradeFormProps) {
               name: form.newName,
               assetClass: form.newClass,
               currency,
-              broker: form.newBroker,
               objective: form.newObjective,
               exchange: form.newExchange,
             },
@@ -355,6 +369,8 @@ export function TradeForm({ assets, contracts, onSubmitted }: TradeFormProps) {
         date: current.date,
         symbol: payload.trade.symbol,
         fxRate: current.fxRate,
+        // A mesma corretora da operação anterior: foi escolhida, não sugerida.
+        accountId: current.accountId,
       }))
       setMessage(`${kindLabel(form.kind)} de ${payload.trade.symbol} registrada`)
       onSubmitted()
@@ -421,6 +437,37 @@ export function TradeForm({ assets, contracts, onSubmitted }: TradeFormProps) {
         </Field>
       </div>
 
+      <Field
+        label="Conta da corretora"
+        hint={
+          form.kind === 'buy'
+            ? 'O valor sai do caixa desta conta no Finanças'
+            : 'O valor entra no caixa desta conta no Finanças'
+        }
+        error={errors['trade.accountId']}
+      >
+        {activeAccounts.length > 0 ? (
+          <Select value={form.accountId} onChange={(event) => set('accountId', event.target.value)} required>
+            <option value="" disabled>
+              Selecione…
+            </option>
+            {activeAccounts.map((account) => (
+              <option key={account.id} value={account.id}>
+                {account.name}
+              </option>
+            ))}
+          </Select>
+        ) : (
+          <p className="text-sm text-negative">
+            Nenhuma conta do tipo Investimento no Finanças. Crie uma para a corretora (ex.: &quot;Rico&quot;) em{' '}
+            <a href="/financas/accounts" className="underline">
+              Finanças → Contas
+            </a>
+            .
+          </p>
+        )}
+      </Field>
+
       {creatingAsset ? (
         <fieldset className="grid gap-4 rounded-lg border border-border p-4 sm:grid-cols-2">
           <legend className="px-1.5 text-xs font-medium text-ink-muted">Novo ativo</legend>
@@ -479,14 +526,6 @@ export function TradeForm({ assets, contracts, onSubmitted }: TradeFormProps) {
               </Select>
             </Field>
           ) : null}
-          <Field label="Corretora" error={errors['newAsset.broker']}>
-            <Input
-              value={form.newBroker}
-              onChange={(event) => set('newBroker', event.target.value)}
-              placeholder="Onde o ativo está custodiado"
-              required
-            />
-          </Field>
           <Field
             label="Objetivo"
             hint="Para que serve na carteira — independente da classe"

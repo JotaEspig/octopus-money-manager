@@ -61,7 +61,6 @@ export async function readInvestments(db: Db, userId: string): Promise<Investmen
         name: r.name,
         assetClass: r.assetClass as AssetClass,
         currency: r.currency as Asset['currency'],
-        broker: r.broker,
         objective: r.objective as Asset['objective'],
         exchange: r.exchange as Asset['exchange'],
       })
@@ -80,6 +79,7 @@ export async function readInvestments(db: Db, userId: string): Promise<Investmen
       fees: r.fees,
       fxRate: r.fxRate,
       note: r.note,
+      accountId: r.accountId,
     })),
     assets,
     contracts,
@@ -94,7 +94,7 @@ const instrumentSet = {
   assetClass: sql`excluded.asset_class`,
   currency: sql`excluded.currency`,
   exchange: sql`excluded.exchange`,
-  broker: sql`excluded.broker`,
+  // `broker` é legado: o upsert não mexe (ver `instruments.broker` em schema.ts).
   objective: sql`excluded.objective`,
   updatedAt: sql`excluded.updated_at`,
 }
@@ -112,7 +112,6 @@ export async function saveAssets(db: Conn, userId: string, list: readonly Asset[
         assetClass: a.assetClass,
         currency: a.currency,
         exchange: a.exchange,
-        broker: a.broker,
         objective: a.objective,
         updatedAt: at,
       })),
@@ -133,7 +132,6 @@ export async function saveContracts(db: Conn, userId: string, list: readonly Fix
         assetClass: 'fixed_income',
         currency: 'BRL',
         exchange: '',
-        broker: '',
         objective: c.objective,
         updatedAt: at,
       })),
@@ -185,6 +183,7 @@ export async function saveTrades(db: Conn, userId: string, list: readonly Trade[
         fees: t.fees,
         fxRate: t.fxRate,
         note: t.note,
+        accountId: t.accountId,
         updatedAt: at,
       })),
     )
@@ -200,6 +199,7 @@ export async function saveTrades(db: Conn, userId: string, list: readonly Trade[
         fees: sql`excluded.fees`,
         fxRate: sql`excluded.fx_rate`,
         note: sql`excluded.note`,
+        accountId: sql`excluded.account_id`,
         updatedAt: sql`excluded.updated_at`,
         deletedAt: sql`NULL`,
       },

@@ -1,3 +1,4 @@
+import type { FxTable } from '@/domain/fx'
 import type { Account, Category, Recurrence, Transaction } from '@/domain/types'
 
 /**
@@ -19,6 +20,8 @@ export interface AppData {
   stamps: Record<string, string>
   /** Registros que não deu para ler (do tempo da planilha; no banco, sempre vazio). */
   issues: { sheet: string; row: number; messages: string[] }[]
+  /** Cotações das moedas das contas (`src/domain/fx.ts`): totais em reais. */
+  fx: FxTable
   /** Quando o servidor leu os dados (ISO UTC). */
   loadedAt: string
   /** Hoje no fuso do usuário, `AAAA-MM-DD`. */

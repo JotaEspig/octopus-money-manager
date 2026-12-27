@@ -43,12 +43,17 @@ export function transactionView(t: Transaction, data: SheetData) {
     toAccount: accountName(data.accounts, t.toAccountId),
     categoryId: t.categoryId,
     category: categoryPath(data.categories, t.categoryId),
+    /** Na moeda da conta de origem. */
     amount: reais(t.amountCents),
-    description: t.description,
+    /** Só câmbio: quanto entrou no destino, na moeda dele. */
+    toAmount: t.toAmountCents !== undefined ? reais(t.toAmountCents) : null,
     tags: t.tags,
+    description: t.description,
     installment: t.installment,
     recurrenceId: t.recurrenceId,
     excludeFromReports: t.excludeFromReports,
+    /** Calculado de uma operação do Investimentos (caixa da corretora): só leitura, muda-se a operação. */
+    tradeId: t.tradeId ?? null,
     /** Carimbo para editar/excluir com proteção de conflito. Vazio em linha digitada à mão ainda sem carimbo. */
     updatedAt: data.stamps.get(t.id) ?? '',
   }
@@ -100,7 +105,7 @@ function cardStatus(card: Account, data: SheetData, today: string) {
 }
 
 export function overview(data: SheetData, today: string) {
-  const o = accountOverview(data.accounts, data.archivedAccountIds, data.transactions, today)
+  const o = accountOverview(data.accounts, data.archivedAccountIds, data.transactions, today, data.fx)
   const month = monthOf(today)
   const m = monthSummary(data.transactions, month)
   return {
@@ -108,7 +113,17 @@ export function overview(data: SheetData, today: string) {
     netWorth: reais(o.netWorthCents),
     assets: reais(o.assetsCents),
     debts: reais(o.debtsCents),
-    accounts: o.rows.map((r) => ({ id: r.account.id, name: r.account.name, kind: r.account.kind, group: r.account.groupName, balance: reais(r.balanceCents) })),
+    accounts: o.rows.map((r) => ({
+      id: r.account.id,
+      name: r.account.name,
+      kind: r.account.kind,
+      group: r.account.groupName,
+      currency: r.account.currency,
+      /** Na moeda da conta. */
+      balance: reais(r.balanceCents),
+      /** Em reais, pela cotação de hoje (igual a `balance` em conta em reais). */
+      balanceBRL: reais(r.balanceBrlCents),
+    })),
     currentMonth: { month, income: reais(m.incomeCents), expense: reais(m.expenseCents), balance: reais(m.balanceCents) },
     cards: activeCards(data).map((c) => cardStatus(c, data, today)),
     futureTransactions: data.transactions.filter((t) => t.date > today).length,
@@ -130,6 +145,8 @@ export function catalog(data: SheetData, today: string) {
       dueDay: a.dueDay,
       linkedAccountId: a.linkedAccountId,
       archived: data.archivedAccountIds.has(a.id),
+      currency: a.currency,
+      /** Na moeda da conta. */
       balance: reais(balances.get(a.id) ?? 0),
     })),
     categories: (['expense', 'income'] as const).map((type) => ({
@@ -315,6 +332,7 @@ export function transactionInput(t: Transaction, updatedAt: string): UpdateTrans
     toAccountId: t.toAccountId,
     categoryId: t.categoryId,
     amount: reais(t.amountCents),
+    toAmount: t.toAmountCents !== undefined ? reais(t.toAmountCents) : null,
     description: t.description,
     tags: t.tags,
     excludeFromReports: t.excludeFromReports,

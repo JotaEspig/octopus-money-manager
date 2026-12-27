@@ -1,5 +1,6 @@
 import { addDays, addMonths, daysInMonth, weekdayOf } from '@/lib/dates'
-import { accountBalances, effectOn } from './balances'
+import { accountBalances, creditedCents, effectOn } from './balances'
+import { BASE_CURRENCY, reportCents, toBrlCents, type FxTable } from './fx'
 import type { Account, Category, Transaction } from './types'
 
 /**
@@ -9,7 +10,9 @@ import type { Account, Category, Transaction } from './types'
  * Regras:
  * - receita/despesa de relatório ignora `excludeFromReports`;
  * - transferência e ajuste nunca são receita nem despesa;
- * - saldo ignora `excludeFromReports` (aquilo não altera saldo).
+ * - saldo ignora `excludeFromReports` (aquilo não altera saldo);
+ * - receita/despesa somam em REAIS (`reportCents`); saldo de conta é na moeda
+ *   dela, e o que soma contas converte pela cotação da data (`fx.ts`).
  */
 
 export const monthOf = (date: string) => date.slice(0, 7)
@@ -26,8 +29,8 @@ export function monthSummary(txs: readonly Transaction[], month: string): MonthS
   let expenseCents = 0
   for (const t of txs) {
     if (t.excludeFromReports || monthOf(t.date) !== month) continue
-    if (t.kind === 'income') incomeCents += t.amountCents
-    else if (t.kind === 'expense') expenseCents += t.amountCents
+    if (t.kind === 'income') incomeCents += reportCents(t)
+    else if (t.kind === 'expense') expenseCents += reportCents(t)
   }
   return { incomeCents, expenseCents, balanceCents: incomeCents - expenseCents }
 }
@@ -48,8 +51,8 @@ export function groupByDay(txs: readonly Transaction[], month?: string): DayGrou
     const day = days.get(t.date) ?? { date: t.date, incomeCents: 0, expenseCents: 0, items: [] }
     day.items.push(t)
     if (!t.excludeFromReports) {
-      if (t.kind === 'income') day.incomeCents += t.amountCents
-      else if (t.kind === 'expense') day.expenseCents += t.amountCents
+      if (t.kind === 'income') day.incomeCents += reportCents(t)
+      else if (t.kind === 'expense') day.expenseCents += reportCents(t)
     }
     days.set(t.date, day)
   }
@@ -88,10 +91,10 @@ export function categoryBreakdown(
     const top = own?.parentId ? byId.get(own.parentId) : own
     const topId = top?.id ?? null
     const slice = tops.get(topId) ?? { cents: 0, children: new Map<string, number>() }
-    slice.cents += t.amountCents
-    if (own?.parentId) slice.children.set(own.id, (slice.children.get(own.id) ?? 0) + t.amountCents)
+    slice.cents += reportCents(t)
+    if (own?.parentId) slice.children.set(own.id, (slice.children.get(own.id) ?? 0) + reportCents(t))
     tops.set(topId, slice)
-    totalCents += t.amountCents
+    totalCents += reportCents(t)
   }
 
   const slices = [...tops.entries()]
@@ -123,57 +126,85 @@ export function monthlySeries(txs: readonly Transaction[], endMonth: string, cou
   })
 }
 
-/** Patrimônio líquido no fim de cada mês; `null` antes do primeiro lançamento. */
+/**
+ * Patrimônio líquido no fim de cada mês, em reais; `null` antes do primeiro
+ * lançamento. Conta em moeda estrangeira vale o saldo dela pela cotação do
+ * fim do mês (`money`); sem `money`, tudo é tratado como real.
+ */
 export function netWorthSeries(
   txs: readonly Transaction[],
   endMonth: string,
   count: number,
+  money?: { accounts: readonly Account[]; fx: FxTable },
 ): { month: string; cents: number | null }[] {
   const sorted = [...txs].sort((a, b) => a.date.localeCompare(b.date))
+  const currencyOf = new Map(money?.accounts.map((a) => [a.id, a.currency || BASE_CURRENCY]) ?? [])
+  const balances = new Map<string, number>()
+  const add = (id: string, cents: number) => balances.set(id, (balances.get(id) ?? 0) + cents)
+  let next = 0
+  let any = false
   return Array.from({ length: count }, (_, i) => {
     const month = monthOf(addMonths(`${endMonth}-01`, i - (count - 1)))
-    let cents = 0
-    let any = false
-    for (const t of sorted) {
-      if (monthOf(t.date) > month) break
+    for (; next < sorted.length && monthOf(sorted[next]!.date) <= month; next++) {
+      const t = sorted[next]!
       any = true
-      if (t.kind === 'income' || t.kind === 'adjustment') cents += t.amountCents
-      else if (t.kind === 'expense') cents -= t.amountCents
+      if (t.kind === 'income' || t.kind === 'adjustment') add(t.accountId, t.amountCents)
+      else {
+        add(t.accountId, -t.amountCents)
+        if (t.kind === 'transfer' && t.toAccountId) add(t.toAccountId, creditedCents(t))
+      }
     }
-    return { month, cents: any ? cents : null }
+    if (!any) return { month, cents: null }
+    const monthEnd = `${month}-31`
+    let cents = 0
+    for (const [id, balance] of balances) {
+      const currency = currencyOf.get(id) ?? BASE_CURRENCY
+      cents += money ? toBrlCents(money.fx, currency, balance, monthEnd) : balance
+    }
+    return { month, cents }
   })
 }
 
 export interface AccountRow {
   account: Account
+  /** Na moeda da conta. */
   balanceCents: number
+  /** Em reais, pela cotação de `asOf` (igual a `balanceCents` em conta em reais). */
+  balanceBrlCents: number
 }
 
 export interface AccountOverview {
   rows: AccountRow[]
-  /** Soma dos saldos positivos. */
+  /** Soma dos saldos positivos, em reais. */
   assetsCents: number
   /** Soma dos saldos negativos (valor ≤ 0). */
   debtsCents: number
   netWorthCents: number
 }
 
-/** Contas ativas com saldo na data; contas arquivadas sem saldo ficam de fora. */
+/**
+ * Contas ativas com saldo na data; contas arquivadas sem saldo ficam de fora.
+ * Totais em reais: conta em moeda estrangeira converte pela cotação de `asOf`.
+ */
 export function accountOverview(
   accounts: readonly Account[],
   archivedIds: ReadonlySet<string>,
   txs: readonly Transaction[],
   asOf: string,
+  fx: FxTable = {},
 ): AccountOverview {
   const balances = accountBalances(accounts, txs, asOf)
   const rows = accounts
     .filter((a) => !archivedIds.has(a.id))
-    .map((account) => ({ account, balanceCents: balances.get(account.id) ?? 0 }))
+    .map((account) => {
+      const balanceCents = balances.get(account.id) ?? 0
+      return { account, balanceCents, balanceBrlCents: toBrlCents(fx, account.currency || BASE_CURRENCY, balanceCents, asOf) }
+    })
   let assetsCents = 0
   let debtsCents = 0
   for (const r of rows) {
-    if (r.balanceCents > 0) assetsCents += r.balanceCents
-    else debtsCents += r.balanceCents
+    if (r.balanceBrlCents > 0) assetsCents += r.balanceBrlCents
+    else debtsCents += r.balanceBrlCents
   }
   return { rows, assetsCents, debtsCents, netWorthCents: assetsCents + debtsCents }
 }

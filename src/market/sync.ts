@@ -1,4 +1,6 @@
+import { and, eq, isNull, ne, sql } from 'drizzle-orm'
 import type { Db } from '@/db/client'
+import { accounts, transactions } from '@/db/schema'
 import { readInvestments } from '@/db/investments'
 import {
   firstCdiDate,
@@ -222,6 +224,22 @@ function countWeekdays(from: string, to: string): number {
   return n
 }
 
+/** Moedas estrangeiras das contas do Finanças e a data do 1º lançamento em cada uma. */
+async function foreignAccountStarts(db: Db, userId: string): Promise<Map<string, string>> {
+  const rows = await db
+    .select({ currency: accounts.currency, first: sql<string | null>`min(${transactions.date})` })
+    .from(accounts)
+    .leftJoin(
+      transactions,
+      and(eq(transactions.userId, accounts.userId), isNull(transactions.deletedAt), sql`(${transactions.accountId} = ${accounts.id} OR ${transactions.toAccountId} = ${accounts.id})`),
+    )
+    .where(and(eq(accounts.userId, userId), ne(accounts.currency, 'BRL')))
+    .groupBy(accounts.currency)
+  const out = new Map<string, string>()
+  for (const r of rows) out.set(r.currency, r.first ?? new Date().toISOString().slice(0, 10))
+  return out
+}
+
 /**
  * Tudo o que a carteira de um usuário precisa, desde a primeira operação de
  * cada coisa: fechamentos dos ativos listados, CDI/IPCA (se há renda fixa) e
@@ -263,14 +281,17 @@ export async function syncMarketForUser(db: Db, userId: string, deps: MarketDeps
     }
   }
 
-  const currencies = new Set(data.assets.filter((a) => firstTrade.has(a.symbol)).map((a) => a.currency))
-  for (const currency of currencies) {
-    const from = data.assets
-      .filter((a) => a.currency === currency)
-      .map((a) => firstTrade.get(a.symbol))
-      .filter((d): d is string => Boolean(d))
-      .sort()[0]
-    if (!from) continue
+  // Câmbio: moedas dos ativos (desde a 1ª operação) e das contas do Finanças
+  // (desde o 1º lançamento da conta) — o patrimônio converte conta em dólar.
+  const fxFrom = new Map<string, string>()
+  const earliest = (currency: string, date: string | undefined) => {
+    if (!date || currency === 'BRL') return
+    const current = fxFrom.get(currency)
+    if (!current || date < current) fxFrom.set(currency, date)
+  }
+  for (const a of data.assets) earliest(a.currency, firstTrade.get(a.symbol))
+  for (const [currency, date] of await foreignAccountStarts(db, userId)) earliest(currency, date)
+  for (const [currency, from] of fxFrom) {
     try {
       report.fx[currency] = await syncFx(db, currency, from, deps, ctx)
     } catch (error) {

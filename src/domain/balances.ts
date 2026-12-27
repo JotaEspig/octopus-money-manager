@@ -4,7 +4,8 @@ import type { Account, Transaction } from './types'
  * Saldo por conta — SEMPRE projeção do ledger, nunca campo guardado.
  *
  * - receita soma, despesa subtrai, ajuste soma (tem sinal);
- * - transferência tira da origem e põe no destino;
+ * - transferência tira da origem e põe no destino (câmbio: cada lado na sua
+ *   moeda — o saldo é SEMPRE na moeda da conta);
  * - cartão de crédito fica NEGATIVO quando há dívida; pagar a fatura é uma
  *   transferência para ele e o leva de volta a zero.
  *
@@ -31,7 +32,7 @@ export function accountBalances(
         break
       case 'transfer':
         add(t.accountId, -t.amountCents)
-        if (t.toAccountId) add(t.toAccountId, t.amountCents)
+        if (t.toAccountId) add(t.toAccountId, creditedCents(t))
         break
     }
   }
@@ -50,6 +51,11 @@ export function effectOn(t: Transaction, accountId: string): number {
     if (t.kind === 'income' || t.kind === 'adjustment') cents += t.amountCents
     else cents -= t.amountCents // despesa e transferência que sai
   }
-  if (t.kind === 'transfer' && t.toAccountId === accountId) cents += t.amountCents
+  if (t.kind === 'transfer' && t.toAccountId === accountId) cents += creditedCents(t)
   return cents
+}
+
+/** O que a transferência põe no destino: no câmbio, o valor na moeda dele. */
+export function creditedCents(t: Transaction): number {
+  return t.toAmountCents ?? t.amountCents
 }

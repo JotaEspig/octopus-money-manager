@@ -104,6 +104,11 @@ describe('planUpdate e conflito', () => {
     expect(() => planUpdate('tx1', edit(), undefined, undefined, catalog)).toThrow(NotFoundError)
   })
 
+  it('lançamento calculado de uma operação do Investimentos não se edita por aqui', () => {
+    const fromTrade: Transaction = { ...existing, id: 'trade:c1', kind: 'adjustment', tradeId: 'c1' }
+    expect(() => planUpdate('trade:c1', edit(), fromTrade, undefined, catalog)).toThrow(/operação do Investimentos/)
+  })
+
   it('mudar para transferência zera a categoria; conta arquivada ainda vale em edição de lançamento antigo', () => {
     const out = planUpdate('tx1', edit({ kind: 'transfer', toAccountId: 'wallet', accountId: 'old', categoryId: 'food' }), existing, 'T1', catalog)
     expect(out).toMatchObject({ kind: 'transfer', categoryId: null, accountId: 'old' })
@@ -156,5 +161,39 @@ describe('planUpdateRecurrence', () => {
     expect(() => edit({ endDate: '2027-01-01' })).toThrow(/Termina antes/)
     expect(() => edit({ endDate: '2027-01-01', active: false })).not.toThrow()
     expect(() => edit({ amount: 0 })).toThrow(/positivo/)
+  })
+})
+
+describe('câmbio (transferência entre moedas)', () => {
+  const fx: Catalog = { ...catalog, accounts: [...catalog.accounts, acct('usd', 'investment', { currency: 'USD' }), acct('usd2', 'investment', { currency: 'USD' })] }
+  const exchange = (over: Record<string, unknown> = {}) => parse({ kind: 'transfer', categoryId: null, accountId: 'bank', toAccountId: 'usd', amount: 5100, toAmount: 1000, ...over })
+
+  it('guarda o que saiu e o que entrou, cada um na sua moeda', () => {
+    const [t] = planCreate(exchange(), fx, deps).transactions
+    expect(t).toMatchObject({ kind: 'transfer', amountCents: 510000, toAmountCents: 100000 })
+  })
+
+  it('sem o valor recebido é recusado, com as duas moedas na mensagem', () => {
+    expect(() => planCreate(exchange({ toAmount: null }), fx, deps)).toThrow(/BRL.*USD/)
+  })
+
+  it('na mesma moeda o valor recebido é descartado', () => {
+    const [t] = planCreate(exchange({ toAccountId: 'wallet' }), fx, deps).transactions
+    expect(t!.toAmountCents).toBeUndefined()
+    const [u] = planCreate(exchange({ accountId: 'usd', toAccountId: 'usd2' }), fx, deps).transactions
+    expect(u!.toAmountCents).toBeUndefined()
+  })
+
+  it('câmbio não se repete; valor recebido fora de transferência é recusado pelo schema', () => {
+    expect(() => planCreate(exchange({ repeatMonthly: true }), fx, deps)).toThrow(/não se repete/)
+    expect(() => parse({ toAmount: 10 })).toThrow(/câmbio/)
+  })
+
+  it('editar mantém o câmbio coerente com as contas', () => {
+    const existing: Transaction = { ...planCreate(exchange(), fx, deps).transactions[0]!, id: 'fx1' }
+    const edit = (over: Record<string, unknown>) =>
+      updateTransactionSchema.parse({ kind: 'transfer', date: '2026-12-20', accountId: 'bank', toAccountId: 'usd', amount: 5100, toAmount: 1000, ...over })
+    expect(planUpdate('fx1', edit({ toAmount: 990 }), existing, undefined, fx).toAmountCents).toBe(99000)
+    expect(planUpdate('fx1', edit({ toAccountId: 'wallet' }), existing, undefined, fx).toAmountCents).toBeUndefined()
   })
 })

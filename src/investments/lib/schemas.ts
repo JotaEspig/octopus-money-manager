@@ -58,6 +58,14 @@ export const tradeInputSchema = z
     fees: z.number().nonnegative().default(0),
     fxRate: z.number().positive('Câmbio deve ser maior que zero'),
     note: z.string().trim().max(200).default(''),
+    /**
+     * Conta de investimento (Finanças) da corretora: o caixa de onde a compra
+     * sai e para onde venda e provento entram. Obrigatória e sem padrão, pelo
+     * mesmo motivo da classe: um palpite silencioso vira dinheiro saindo da
+     * corretora errada. Que a conta existe e é de investimento, quem confere é
+     * `createTrade` (o schema não vê o banco).
+     */
+    accountId: z.string({ message: 'Escolha a conta da corretora' }).trim().min(1, 'Escolha a conta da corretora'),
   })
   .refine((trade) => trade.currency !== 'BRL' || trade.fxRate === 1, {
     message: 'Operação em BRL deve ter câmbio 1',
@@ -67,12 +75,11 @@ export const tradeInputSchema = z
 export type TradeInput = z.infer<typeof tradeInputSchema>
 
 /**
- * Classe e corretora são obrigatórias e sem padrão — nem aqui, nem no
- * formulário.
+ * Classe é obrigatória e sem padrão — nem aqui, nem no formulário. Classe
+ * pré-selecionada vira ativo cadastrado na classe errada, e classe errada
+ * desloca a alocação inteira sem ninguém notar.
  *
- * Classe pré-selecionada vira ativo cadastrado na classe errada, e classe
- * errada desloca a alocação inteira sem ninguém notar. Corretora com valor
- * sugerido vira histórico dizendo que tudo está num lugar onde não está.
+ * A corretora não é mais do ativo: cada operação diz a conta (`accountId`).
  *
  * A regra vale nos dois lados: o que o formulário exige, a rota também exige.
  */
@@ -82,9 +89,6 @@ export const assetInputSchema = z
     name: z.string().trim().min(1, 'Informe o nome do ativo').max(120),
     assetClass: z.enum(ASSET_CLASSES, { message: 'Escolha a classe do ativo' }),
     currency: z.enum(CURRENCIES),
-    // A mensagem no construtor cobre também o campo AUSENTE; sozinho, o `min`
-    // só pega o campo vazio e deixa vazar o texto padrão em inglês do zod.
-    broker: z.string({ message: 'Informe a corretora' }).trim().min(1, 'Informe a corretora').max(60),
     /**
      * Segunda classificação, independente da classe. Obrigatória no cadastro —
      * mesmo quando o valor é sugerido automaticamente (CDI/FII/IPCA/prefixado),
@@ -184,7 +188,6 @@ export function fieldErrors(error: z.ZodError): Record<string, string> {
 export const assetUpdateSchema = z
   .object({
     name: z.string().trim().min(1, 'Informe o nome do ativo').max(120),
-    broker: z.string().trim().max(60).default(''),
     objective: z.enum(OBJECTIVES, { message: 'Escolha o objetivo do ativo' }),
     exchange: z.enum(EXCHANGES),
   })

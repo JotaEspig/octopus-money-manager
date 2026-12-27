@@ -34,7 +34,7 @@ export function getScope(): RequestScope {
 /** Finanças do usuário do escopo. `fresh` existe por compatibilidade (sempre é fresco). */
 export async function getData(_options: { fresh?: boolean } = {}): Promise<FinanceData> {
   const { db, userId } = getScope()
-  return readFinance(db, userId)
+  return readFinance(db, userId, { withTrades: true })
 }
 
 /** Converte o snapshot (com `Map`/`Set`) no JSON que atravessa a rede. */
@@ -49,6 +49,7 @@ export function toAppData(data: FinanceData): AppData {
     inactiveRecurrenceIds: [...data.inactiveRecurrenceIds],
     stamps: Object.fromEntries(data.stamps),
     issues: data.issues,
+    fx: data.fx,
     loadedAt: new Date().toISOString(),
     today: localDate(Date.now()),
   }

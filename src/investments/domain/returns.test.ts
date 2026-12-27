@@ -14,6 +14,7 @@ function trade(overrides: Partial<Trade>): Trade {
     fees: 0,
     fxRate: 1,
     note: '',
+    accountId: null,
     ...overrides,
   }
 }

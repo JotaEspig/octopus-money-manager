@@ -45,11 +45,32 @@ function requireCategory(catalog: Catalog, kind: Transaction['kind'], categoryId
   return category.id
 }
 
+/**
+ * Câmbio: transferência entre contas de moedas diferentes guarda o valor que
+ * ENTRA, na moeda do destino (obrigatório). Na mesma moeda o valor recebido não
+ * se aplica e é descartado (uma edição que juntou as moedas não deixa resto).
+ */
+function exchangeTarget(
+  input: { kind: Transaction['kind']; toAmount?: number | null | undefined },
+  from: Account,
+  to: Account | null,
+): { toAmountCents?: number } {
+  if (input.kind !== 'transfer' || !to || (from.currency || 'BRL') === (to.currency || 'BRL')) return {}
+  if (input.toAmount == null) {
+    throw new InputError(`"${from.name.trim()}" é em ${from.currency} e "${to.name.trim()}" em ${to.currency}: informe quanto entrou em ${to.currency}.`)
+  }
+  return { toAmountCents: toCents(input.toAmount) }
+}
+
 export function planCreate(input: CreateTransactionInput, catalog: Catalog, deps: Deps): CreatePlan {
-  requireAccount(catalog, input.accountId, 'A conta')
-  if (input.kind === 'transfer' && input.toAccountId) requireAccount(catalog, input.toAccountId, 'A conta de destino')
+  const from = requireAccount(catalog, input.accountId, 'A conta')
+  const to = input.kind === 'transfer' && input.toAccountId ? requireAccount(catalog, input.toAccountId, 'A conta de destino') : null
   const categoryId = requireCategory(catalog, input.kind, input.categoryId)
   const cents = toCents(input.amount)
+  const exchange = exchangeTarget(input, from, to)
+  if (exchange.toAmountCents !== undefined && input.repeatMonthly) {
+    throw new InputError('Câmbio não se repete: a cotação muda todo mês. Lance cada um.')
+  }
 
   const common = {
     kind: input.kind,
@@ -108,6 +129,7 @@ export function planCreate(input: CreateTransactionInput, catalog: Catalog, deps
     id: deps.newId(),
     date: input.date,
     amountCents: cents,
+    ...exchange,
     installment: null,
     recurrenceId: null,
     sourceUids: [],
@@ -126,6 +148,11 @@ export function assertUnchanged(expected: string, current: string | undefined): 
   }
 }
 
+/** Lançamento calculado de uma operação: muda-se a operação, no Investimentos. */
+export function assertNotFromTrade(t: Transaction): void {
+  if (t.tradeId) throw new InputError('Este lançamento vem de uma operação do Investimentos. Para mudá-lo, desfaça a operação lá e registre de novo.')
+}
+
 /**
  * Edição de UM lançamento (numa compra parcelada, só aquela parcela). Mantém
  * parcela, recorrência e origem. Lança `ConflictError` se o registro mudou
@@ -139,13 +166,16 @@ export function planUpdate(
   catalog: Catalog,
 ): Transaction {
   if (!existing) throw new NotFoundError('Este lançamento não existe mais (foi excluído?). Recarregue o app.')
+  assertNotFromTrade(existing)
   assertUnchanged(input.expectedUpdatedAt, currentStamp)
-  requireAccount(catalog, input.accountId, 'A conta', true)
-  if (input.kind === 'transfer' && input.toAccountId) requireAccount(catalog, input.toAccountId, 'A conta de destino', true)
+  const from = requireAccount(catalog, input.accountId, 'A conta', true)
+  const to = input.kind === 'transfer' && input.toAccountId ? requireAccount(catalog, input.toAccountId, 'A conta de destino', true) : null
   const categoryId = requireCategory(catalog, input.kind, input.categoryId)
+  const { toAmountCents: _old, ...rest } = existing
 
   return {
-    ...existing,
+    ...rest,
+    ...exchangeTarget(input, from, to),
     kind: input.kind,
     date: input.date,
     accountId: input.accountId,

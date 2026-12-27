@@ -15,7 +15,7 @@ export default function StatsPage() {
   const categories = data?.categories
   const breakdown = useMemo(() => (txs && categories ? categoryBreakdown(txs, categories, month, kind) : null), [txs, categories, month, kind])
   const bars = useMemo(() => (txs ? monthlySeries(txs, month, 12) : []), [txs, month])
-  const worth = useMemo(() => (txs ? netWorthSeries(txs, month, 24) : []), [txs, month])
+  const worth = useMemo(() => (txs && data ? netWorthSeries(txs, month, 24, { accounts: data.accounts, fx: data.fx }) : []), [txs, data, month])
   const summary = useMemo(() => (txs ? monthSummary(txs, month) : null), [txs, month])
 
   if (!data || !breakdown || !summary) return null

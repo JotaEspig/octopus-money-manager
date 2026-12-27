@@ -4,7 +4,7 @@ import type { IpcaEntry } from './inflation'
 import type { Asset, FixedIncomeContract, Trade } from './types'
 import { adjustTradesForSplits, dailyValues, fixedIncomeMarketValues, lastOnOrBefore, splitFactor, type ValuationInput } from './valuation'
 
-const trade = (o: Partial<Trade>): Trade => ({ id: Math.random().toString(36), date: '2026-01-05', kind: 'buy', symbol: 'X', quantity: 1, unitPrice: 1, currency: 'BRL', fees: 0, fxRate: 1, note: '', ...o })
+const trade = (o: Partial<Trade>): Trade => ({ id: Math.random().toString(36), date: '2026-01-05', kind: 'buy', symbol: 'X', quantity: 1, unitPrice: 1, currency: 'BRL', fees: 0, fxRate: 1, note: '', accountId: null, ...o })
 
 /** Dias úteis (seg–sex) de jan a jun/2026 com CDI variando. */
 const cdi: CdiEntry[] = (() => {
@@ -67,7 +67,7 @@ describe('renda fixa: igual ao markToCurve em todos os dias', () => {
 
 describe('listados', () => {
   const asset = (symbol: string, o: Partial<Asset & { seriesKey: string }> = {}): Asset & { seriesKey: string } => ({
-    symbol, name: symbol, assetClass: 'br_stock', currency: 'BRL', broker: '', objective: 'growth', exchange: 'b3', seriesKey: `${symbol}@b3`, ...o,
+    symbol, name: symbol, assetClass: 'br_stock', currency: 'BRL', objective: 'growth', exchange: 'b3', seriesKey: `${symbol}@b3`, ...o,
   })
 
   it('quantidade na data × último fechamento × câmbio, por classe e objetivo', () => {

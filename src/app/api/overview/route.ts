@@ -34,8 +34,8 @@ export async function GET() {
 
     const [finance, investments] = await Promise.allSettled([
       (async (): Promise<FinanceInput | null> => {
-        const data = await readFinance(db, userId)
-        return data.accounts.length === 0 ? null : { accounts: data.accounts, archivedAccountIds: data.archivedAccountIds, transactions: data.transactions }
+        const data = await readFinance(db, userId, { withTrades: true })
+        return data.accounts.length === 0 ? null : { accounts: data.accounts, archivedAccountIds: data.archivedAccountIds, transactions: data.transactions, fx: data.fx }
       })(),
       (async (): Promise<InvestmentsInput | null> => {
         const [{ summary, data }, { history }] = await Promise.all([loadPortfolio(db, userId, today), readHistory(db, userId)])

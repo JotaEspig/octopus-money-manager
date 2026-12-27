@@ -86,7 +86,8 @@ function tool<A>(fn: (args: A) => Promise<unknown>) {
 }
 
 const UNITS =
-  'Valores em REAIS (número com até 2 casas, ex.: 12.5 = R$ 12,50) — tanto na leitura quanto na escrita. ' +
+  'Valores na MOEDA DA CONTA — reais na quase totalidade (número com até 2 casas, ex.: 12.5 = R$ 12,50); conta em ' +
+  'USD fala em dólares. Totais (patrimônio, relatórios) sempre em reais. Vale na leitura e na escrita. ' +
   'Datas AAAA-MM-DD no fuso de São Paulo. '
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe('Data AAAA-MM-DD.')
@@ -221,7 +222,9 @@ server.registerTool(
       WRITE_NOTE +
       'Cria um lançamento. `installments` > 1 (só despesa) divide em parcelas mensais — o valor informado é o TOTAL da compra. ' +
       '`repeatMonthly` cria também uma recorrência mensal a partir desta data. Em cartão de crédito, a compra cai na fatura ' +
-      'pela data. Conta arquivada é recusada. ' +
+      'pela data. Conta arquivada é recusada. CÂMBIO é transferência entre contas de moedas diferentes (veja `currency` ' +
+      'em money_catalog): `amount` é o que SAI, na moeda da origem, e `toAmount` (obrigatório) o que ENTRA, na moeda do ' +
+      'destino — a taxa é a razão entre os dois. ' +
       UNITS,
     inputSchema: {
       kind,
@@ -229,7 +232,8 @@ server.registerTool(
       accountId: idOf('da conta (origem, se transferência)'),
       toAccountId: z.string().optional().describe('Só transfer: ID da conta destino.'),
       categoryId: z.string().optional().describe('Só income/expense: ID da categoria do mesmo tipo.'),
-      amount: z.number().describe('Valor em reais. Positivo; só adjustment aceita negativo.'),
+      amount: z.number().describe('Valor na moeda da conta (reais, numa conta em BRL). Positivo; só adjustment aceita negativo.'),
+      toAmount: z.number().optional().describe('Só câmbio: quanto entrou no destino, na moeda dele.'),
       description: z.string().max(200).optional(),
       tags: z.array(z.string()).max(10).optional(),
       excludeFromReports: z.boolean().optional().describe('Fora de relatórios e gráficos (ex.: reembolso, resgate). Não muda saldo.'),
@@ -265,6 +269,7 @@ server.registerTool(
       toAccountId: z.string().nullable().optional().describe('null remove.'),
       categoryId: z.string().nullable().optional().describe('null remove.'),
       amount: z.number().optional(),
+      toAmount: z.number().nullable().optional().describe('Só câmbio: quanto entrou no destino, na moeda dele.'),
       description: z.string().max(200).optional(),
       tags: z.array(z.string()).max(10).optional(),
       excludeFromReports: z.boolean().optional(),
@@ -373,7 +378,11 @@ server.registerTool(
       dueDay: z.number().int().min(1).max(31).nullable().optional().describe('credit_card: dia de vencimento.'),
       linkedAccountId: z.string().nullable().optional().describe('debit_card: conta onde as compras são debitadas.'),
       archived: z.boolean().optional(),
-      initialBalance: z.number().optional().describe('Só na criação: saldo inicial em reais.'),
+      initialBalance: z.number().optional().describe('Só na criação: saldo inicial, na moeda da conta.'),
+      currency: z
+        .enum(['BRL', 'USD'])
+        .optional()
+        .describe('Moeda da conta (padrão BRL). Só muda enquanto a conta não tem lançamentos. Cartão só em BRL.'),
     },
   },
   tool(async ({ id, ...patch }) => {

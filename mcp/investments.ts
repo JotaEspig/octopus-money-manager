@@ -199,7 +199,9 @@ server.registerTool(
     description:
       'Livro-razão da carteira: compras, vendas, dividendos e juros, do mais recente para o ' +
       'mais antigo. Cada operação guarda o câmbio da sua própria data, então dá para ver ' +
-      'quanto o dólar pesou em cada aporte. Use para entender o ritmo de aportes ou auditar ' +
+      'quanto o dólar pesou em cada aporte. `accountId` é a conta de investimento do Finanças ' +
+      '(o caixa da corretora) de onde o dinheiro saiu ou para onde entrou; `null` em operação ' +
+      'antiga ainda não ligada. Use para entender o ritmo de aportes ou auditar ' +
       'como uma posição foi formada.',
     inputSchema: {
       since: z.string().optional().describe('Data ISO aaaa-mm-dd. Devolve operações a partir dela.'),

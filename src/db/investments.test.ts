@@ -7,13 +7,13 @@ import { deleteTrade, readInvestments, readLegacyHistory, saveAssets, saveContra
 const T1 = '2026-12-26T10:00:00.000Z'
 const T2 = '2026-12-26T11:00:00.000Z'
 
-const asset: Asset = { symbol: 'VUAA', name: 'Vanguard S&P 500', assetClass: 'intl_stock', currency: 'USD', broker: 'XP', objective: 'growth', exchange: 'lse' }
+const asset: Asset = { symbol: 'VUAA', name: 'Vanguard S&P 500', assetClass: 'intl_stock', currency: 'USD', objective: 'growth', exchange: 'lse' }
 const contract: FixedIncomeContract = {
   symbol: 'RF-TESOURO-SELIC-2031', name: 'Tesouro Selic 2031', issuer: 'Tesouro', indexer: 'cdi', rate: 1, issueDate: '2026-08-25', maturity: '2031-03-01',
   dailyLiquidity: true, fgc: false, marketValue: 0, objective: 'liquidity',
 }
 const trade = (id: string, extra: Partial<Trade> = {}): Trade => ({
-  id, date: '2026-09-01', kind: 'buy', symbol: 'VUAA', quantity: 3.47853, unitPrice: 142.1, currency: 'USD', fees: 0, fxRate: 5.4, note: '', ...extra,
+  id, date: '2026-09-01', kind: 'buy', symbol: 'VUAA', quantity: 3.47853, unitPrice: 142.1, currency: 'USD', fees: 0, fxRate: 5.4, note: '', accountId: null, ...extra,
 })
 
 let conn: OpenDb

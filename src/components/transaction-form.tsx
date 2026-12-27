@@ -61,6 +61,7 @@ export function TransactionForm({ edit, initialKind, initialAccountId }: { edit?
     return (activeAccounts.find((a) => a.kind === 'account') ?? activeAccounts[0])?.id ?? ''
   })
   const [toAccountId, setToAccountId] = useState(edit?.toAccountId ?? '')
+  const [toAmountText, setToAmountText] = useState(edit?.toAmountCents !== undefined ? toInputMoney(edit.toAmountCents) : '')
   const [categoryId, setCategoryId] = useState(edit?.categoryId ?? '')
   const [description, setDescription] = useState(edit?.description ?? '')
   const [tagsText, setTagsText] = useState(edit?.tags.join(', ') ?? '')
@@ -87,6 +88,21 @@ export function TransactionForm({ edit, initialKind, initialAccountId }: { edit?
 
   const cents = parseMoneyInput(amountText)
   const n = Number(installments) || 1
+  // Câmbio: transferência entre contas de moedas diferentes — cada lado na sua.
+  const fromCurrency = accountById.get(accountId)?.currency || 'BRL'
+  const toCurrency = kind === 'transfer' && toAccountId ? accountById.get(toAccountId)?.currency || 'BRL' : fromCurrency
+  const exchange = kind === 'transfer' && fromCurrency !== toCurrency
+  const toCents = exchange ? parseMoneyInput(toAmountText) : null
+  // Taxa sempre como reais por unidade estrangeira (o jeito que se fala).
+  const rate =
+    exchange && cents && toCents
+      ? fromCurrency === 'BRL'
+        ? cents / toCents
+        : toCurrency === 'BRL'
+          ? toCents / cents
+          : null
+      : null
+  const foreign = fromCurrency === 'BRL' ? toCurrency : fromCurrency
   const perInstallment = cents !== null && n > 1 ? (splitCents(Math.abs(cents), n)[0] ?? null) : null
 
   function changeKind(next: Kind) {
@@ -109,6 +125,7 @@ export function TransactionForm({ edit, initialKind, initialAccountId }: { edit?
       toAccountId: kind === 'transfer' ? toAccountId || null : null,
       categoryId: categoryId || null,
       amount: cents / 100,
+      toAmount: exchange ? (toCents === null ? null : toCents / 100) : null,
       description,
       tags: tagsText.split(',').map((t) => t.trim()).filter(Boolean),
       excludeFromReports: exclude,
@@ -117,9 +134,13 @@ export function TransactionForm({ edit, initialKind, initialAccountId }: { edit?
     // Mesmos schemas do servidor: o que a rota recusaria, recusamos aqui antes.
     const parsed = isEdit
       ? updateTransactionSchema.safeParse({ ...common, expectedUpdatedAt: data?.stamps[edit!.id] ?? '' })
-      : createTransactionSchema.safeParse({ ...common, installments: n, repeatMonthly: repeat })
+      : createTransactionSchema.safeParse({ ...common, installments: n, repeatMonthly: exchange ? false : repeat })
     if (!parsed.success) {
       setErrors(fieldErrors(parsed.error))
+      return
+    }
+    if (exchange && toCents === null) {
+      setErrors({ toAmount: `Informe quanto entrou em ${toCurrency}` })
       return
     }
     setErrors({})
@@ -154,7 +175,8 @@ export function TransactionForm({ edit, initialKind, initialAccountId }: { edit?
   }
 
   const title = isEdit ? 'Editar lançamento' : 'Novo lançamento'
-  const amountLabel = kind === 'adjustment' ? 'Diferença (use - para diminuir)' : n > 1 && !isEdit ? 'Valor total' : 'Valor'
+  const baseLabel = kind === 'adjustment' ? 'Diferença (use - para diminuir)' : exchange ? 'Saiu' : n > 1 && !isEdit ? 'Valor total' : 'Valor'
+  const amountLabel = fromCurrency === 'BRL' && !exchange ? baseLabel : `${baseLabel} (${fromCurrency})`
 
   return (
     <Sheet title={title} onClose={() => setDialog(null)}>
@@ -227,6 +249,26 @@ export function TransactionForm({ edit, initialKind, initialAccountId }: { edit?
           </Field>
         ) : null}
 
+        {exchange ? (
+          <Field label={`Entrou (${toCurrency})`} error={errors.toAmount}>
+            <input
+              name="toAmount"
+              className={cx(inputClass, 'tabular text-right')}
+              inputMode="decimal"
+              placeholder="0,00"
+              value={toAmountText}
+              onChange={(e) => setToAmountText(e.target.value)}
+            />
+          </Field>
+        ) : null}
+
+        {exchange ? (
+          <p className="col-span-2 -mt-1 text-xs text-ink-muted">
+            Câmbio {fromCurrency} → {toCurrency}
+            {rate ? ` · R$ ${rate.toLocaleString('pt-BR', { minimumFractionDigits: 4, maximumFractionDigits: 4 })} por ${foreign}` : ''}
+          </p>
+        ) : null}
+
         {kind === 'income' || kind === 'expense' ? (
           <Field label="Categoria" error={errors.categoryId}>
             <select name="categoryId" className={inputClass} value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
@@ -274,7 +316,7 @@ export function TransactionForm({ edit, initialKind, initialAccountId }: { edit?
               </Field>
             ) : null}
 
-            {!isEdit && (kind === 'income' || kind === 'expense' || kind === 'transfer') ? (
+            {!isEdit && !exchange && (kind === 'income' || kind === 'expense' || kind === 'transfer') ? (
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" name="repeatMonthly" checked={repeat} disabled={n > 1} onChange={(e) => setRepeat(e.target.checked)} />
                 <Repeat size={14} className="text-ink-muted" /> Repetir todo mês

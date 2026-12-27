@@ -53,6 +53,7 @@ const recurrence: Recurrence = {
 
 function data(): SheetData {
   return {
+    fx: {},
     accounts: [account('banco', 'Banco'), account('cartao', 'Cartão', { kind: 'credit_card', closingDay: 5, dueDay: 12 }), account('velha', 'Velha')],
     categories,
     transactions: [

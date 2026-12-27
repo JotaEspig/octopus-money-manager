@@ -270,7 +270,13 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991,
-            "description": "Valor em centavos inteiros (R$ 12,34 = 1234). Positivo, exceto em adjustment; nunca zero."
+            "description": "Valor em centavos inteiros da moeda da conta (R$ 12,34 = 1234). Positivo, exceto em adjustment; nunca zero."
+          },
+          "toAmountCents": {
+            "description": "Só câmbio (transfer entre contas de moedas diferentes): quanto entrou no destino, em centavos da moeda dele. Obrigatório nesse caso; omita nos outros.",
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
           },
           "description": {
             "default": "",

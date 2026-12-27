@@ -189,6 +189,12 @@ export const transactions = sqliteTable(
     toAccountId: text('to_account_id'),
     categoryId: text('category_id'),
     amountCents: integer('amount_cents').notNull(),
+    /**
+     * Câmbio: transferência entre contas de moedas diferentes. `amount_cents` é
+     * o que sai (moeda da origem), este é o que entra (moeda do destino).
+     * `NULL` em todo o resto — transferência na mesma moeda entra igual.
+     */
+    toAmountCents: integer('to_amount_cents'),
     description: text('description').notNull().default(''),
     excludedFromReports: bool('excluded_from_reports').notNull().default(false),
     installmentGroupId: text('installment_group_id'),
@@ -344,6 +350,11 @@ export const instruments = sqliteTable(
     currency: text('currency').notNull(),
     /** `us` | `lse` | `b3`; vazio em renda fixa. */
     exchange: text('exchange').notNull().default(''),
+    /**
+     * LEGADO: corretora em texto, de antes de cada operação apontar para uma
+     * conta de investimento (`trades.account_id`). Só o `scripts/link-brokers.ts`
+     * lê; o app não grava mais. Sai numa migração futura.
+     */
     broker: text('broker').notNull().default(''),
     objective: text('objective').notNull().default(''),
     /** Série de preços (só ativos listados). */
@@ -391,6 +402,11 @@ export const trades = sqliteTable(
     fees: real('fees').notNull().default(0),
     fxRate: real('fx_rate').notNull().default(1),
     note: text('note').notNull().default(''),
+    /**
+     * Conta de investimento (Finanças) onde o dinheiro da operação entra ou sai:
+     * o caixa da corretora. `NULL` só em operação antiga ainda não ligada.
+     */
+    accountId: text('account_id'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
     deletedAt: text('deleted_at'),
@@ -398,6 +414,7 @@ export const trades = sqliteTable(
   (t) => [
     primaryKey({ columns: [t.userId, t.id] }),
     foreignKey({ columns: [t.userId, t.symbol], foreignColumns: [instruments.userId, instruments.symbol] }),
+    foreignKey({ columns: [t.userId, t.accountId], foreignColumns: [accounts.userId, accounts.id] }),
     index('trades_by_date').on(t.userId, t.date),
   ],
 )

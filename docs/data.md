@@ -42,6 +42,11 @@ com o código das planilhas está na tag git `ultima-versao-com-planilha`.
 Nada disso é guardado como fonte de verdade:
 
 - **Saldos e faturas** (`src/domain/`) saem dos lançamentos, a cada leitura.
+  Conta em moeda estrangeira tem saldo nela; o que soma contas converte pela
+  PTAX (`fx_rates`, buscada também para as moedas das contas).
+  A conta de uma corretora soma também as operações ligadas a ela
+  (`trades.account_id`), calculadas na leitura (`docs/domain.md`). A coluna
+  `instruments.broker` é legado: só o `scripts/link-brokers.ts` lê.
 - **Posição e valor da carteira de hoje** (`loadPortfolio` em
   `src/investments/data/load.ts`): quantidade do livro de operações, último
   fechamento guardado, última PTAX, renda fixa marcada na curva hoje.

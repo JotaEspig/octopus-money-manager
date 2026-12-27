@@ -41,6 +41,16 @@ As salvaguardas que tornam isso aceitável:
 | `money_update_recurrence` | Valor, datas, ativa/inativa |
 | `money_save_account` / `money_save_category` | Criar ou editar (parcial) |
 
+**Moeda:** valores de conta e de lançamento são na moeda da conta (`currency`
+em `money_catalog`; quase tudo é BRL). Totais (patrimônio, relatórios) sempre
+em reais; `money_overview` traz `balance` (moeda da conta) e `balanceBRL`.
+Câmbio é `money_create_transaction` com `kind: transfer` entre contas de moedas
+diferentes, `amount` (o que sai) e `toAmount` (o que entra).
+
+Lançamento com `tradeId` preenchido vem de uma operação do Investimentos
+(caixa da corretora, `docs/domain.md`): aparece em busca e saldo, mas editar
+ou excluir é recusado — muda-se a operação no app.
+
 As consultas são funções puras em `src/server/queries.ts` (testadas sem rede).
 O servidor só registra as ferramentas e trata erro.
 

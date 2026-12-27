@@ -3,7 +3,7 @@ import { currencyExposure, incomeBetween, monthRange, monthlyFlows, topConcentra
 import type { Position, Trade } from './types'
 
 function trade(overrides: Partial<Trade>): Trade {
-  return { id: 'x', date: '2026-01-10', kind: 'buy', symbol: 'AAPL', quantity: 1, unitPrice: 100, currency: 'BRL', fees: 0, fxRate: 1, note: '', ...overrides }
+  return { id: 'x', date: '2026-01-10', kind: 'buy', symbol: 'AAPL', quantity: 1, unitPrice: 100, currency: 'BRL', fees: 0, fxRate: 1, note: '', accountId: null, ...overrides }
 }
 
 function position(symbol: string, currency: Position['currency'], marketValueBRL: number): Position {

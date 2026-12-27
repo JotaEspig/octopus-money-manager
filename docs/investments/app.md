@@ -26,9 +26,14 @@ Detalhes de apresentação que são regra:
   R$ 1, sem leitura útil).
 
 A tela **Operações** continua um livro-caixa: cadastrar operação, conferir o
-que entrou, desfazer erro de digitação, exportar. A tela **Cadastro** edita o
-que antes se editava na planilha: metas, ativos (nome, corretora, objetivo,
-bolsa) e contratos de renda fixa. Ticker e classe não mudam (são a chave das
+que entrou, desfazer erro de digitação, exportar. Toda operação nova exige a
+**conta da corretora**: uma conta do tipo Investimento do Finanças, sem valor
+pré-escolhido (repete a da operação anterior, que foi escolhida). Desfazer a
+operação também desfaz o efeito no caixa (`docs/domain.md`, "Caixa da
+corretora"). A tela **Cadastro** edita o que antes se editava na planilha:
+metas, ativos (nome, objetivo, bolsa) e contratos de renda fixa. A corretora
+não é mais do ativo: sai das contas das operações dele (a exportação mostra
+assim). Ticker e classe não mudam (são a chave das
 operações). Mudar bolsa, objetivo, taxa ou indexador refaz o histórico desde a
 1ª operação daquele ativo (`src/investments/data/commands.ts`).
 

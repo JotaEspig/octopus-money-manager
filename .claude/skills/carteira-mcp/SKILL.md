@@ -25,7 +25,7 @@ de cada coisa, é retrabalho quando o número está a uma chamada de distância.
 | `portfolio_summary` | Ponto de partida de qualquer análise. Patrimônio total e alocação por classe vs. meta. |
 | `portfolio_positions` | Ativo a ativo: posição, preço médio, cotação, rendimento. Aceita filtro por classe. |
 | `portfolio_asset` | Uma tese específica: histórico completo de operações do papel, e para RF a simulação de resgate com IR. |
-| `portfolio_trades` | Ritmo de aportes, auditoria de como uma posição se formou. |
+| `portfolio_trades` | Ritmo de aportes, auditoria de como uma posição se formou. `accountId` é a conta de investimento do Finanças (o caixa da corretora) de onde o dinheiro saiu ou para onde voltou; `null` é operação antiga ainda não ligada. Para saber o NOME da corretora, cruze com `money_catalog` do servidor `money-manager`. O dinheiro parado na corretora é o saldo dessa conta, não está na carteira — some os dois ao falar de "quanto tenho na corretora". |
 | `portfolio_performance` | "Quanto rendeu?" — traz retorno simples e XIRR. |
 | `portfolio_evolution` | "Estou batendo o CDI?" — rentabilidade da carteira e CDI no mesmo período (12 meses e histórico total), CAGR e a série semanal contra o CDI. Traz também `byClass` e `byObjective`: o rendimento de cada classe e objetivo (total, 5 anos, 12 meses). |
 

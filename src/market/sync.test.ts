@@ -8,14 +8,14 @@ import { syncFx, syncMarketForUser } from './sync'
 import { fakeMarket } from './testing'
 
 const T = '2026-12-24T12:00:00.000Z'
-const wege: Asset = { symbol: 'WEGE3', name: 'WEG', assetClass: 'br_stock', currency: 'BRL', broker: '', objective: 'growth', exchange: 'b3' }
+const wege: Asset = { symbol: 'WEGE3', name: 'WEG', assetClass: 'br_stock', currency: 'BRL', objective: 'growth', exchange: 'b3' }
 // Cadastrado como EUA, como na planilha real: só existe em Londres.
-const vuaa: Asset = { symbol: 'VUAA', name: 'Vanguard S&P 500', assetClass: 'intl_stock', currency: 'USD', broker: '', objective: 'growth', exchange: 'us' }
+const vuaa: Asset = { symbol: 'VUAA', name: 'Vanguard S&P 500', assetClass: 'intl_stock', currency: 'USD', objective: 'growth', exchange: 'us' }
 const selic: FixedIncomeContract = {
   symbol: 'RF-SELIC', name: 'Tesouro Selic', issuer: 'Tesouro', indexer: 'cdi', rate: 1, issueDate: '2026-12-18', maturity: '2031-03-01', dailyLiquidity: true, fgc: false, marketValue: 0, objective: 'liquidity',
 }
 const buy = (id: string, symbol: string, date: string, extra: Partial<Trade> = {}): Trade => ({
-  id, date, kind: 'buy', symbol, quantity: 1, unitPrice: 1, currency: 'BRL', fees: 0, fxRate: 1, note: '', ...extra,
+  id, date, kind: 'buy', symbol, quantity: 1, unitPrice: 1, currency: 'BRL', fees: 0, fxRate: 1, note: '', accountId: null, ...extra,
 })
 
 let conn: OpenDb
@@ -88,7 +88,7 @@ describe('sincronização de mercado', () => {
   })
 
   it('desdobramento: guarda o evento e o preço real de antes dele', async () => {
-    const nvda: Asset = { symbol: 'NVDA', name: 'NVIDIA', assetClass: 'intl_stock', currency: 'USD', broker: '', objective: 'growth', exchange: 'us' }
+    const nvda: Asset = { symbol: 'NVDA', name: 'NVIDIA', assetClass: 'intl_stock', currency: 'USD', objective: 'growth', exchange: 'us' }
     await saveAssets(conn.db, 'u1', [nvda], T)
     await saveTrades(conn.db, 'u1', [buy('t6', 'NVDA', '2024-06-05', { currency: 'USD' })], T)
     await syncMarketForUser(conn.db, 'u1', { ...fakeMarket().deps, now: new Date('2024-06-13T22:00:00Z') })

@@ -3,7 +3,7 @@
 import { ChevronLeft, ChevronRight, TriangleAlert, X } from 'lucide-react'
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { addMonths } from '@/lib/dates'
-import { formatBRL } from '@/lib/money'
+import { formatMoney } from '@/lib/money'
 import { monthTitle } from '@/lib/format'
 
 export const cx = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(' ')
@@ -34,10 +34,23 @@ export function MonthNav({ month, current, onChange }: { month: string; current:
 type Tone = 'income' | 'expense' | 'neutral' | 'auto'
 
 /** Valor em reais colorido. `auto` colore pelo sinal (positivo verde, negativo vermelho). */
-export function Money({ cents, tone = 'neutral', className, signed = false }: { cents: number; tone?: Tone; className?: string; signed?: boolean }) {
+export function Money({
+  cents,
+  tone = 'neutral',
+  className,
+  signed = false,
+  currency = 'BRL',
+}: {
+  cents: number
+  tone?: Tone
+  className?: string
+  signed?: boolean
+  /** Moeda do valor (a da conta). Padrão real. */
+  currency?: string
+}) {
   const resolved = tone === 'auto' ? (cents > 0 ? 'income' : cents < 0 ? 'expense' : 'neutral') : tone
   const color = resolved === 'income' ? 'text-positive' : resolved === 'expense' ? 'text-negative' : 'text-ink'
-  const text = signed || tone === 'auto' ? formatBRL(cents) : formatBRL(Math.abs(cents))
+  const text = signed || tone === 'auto' ? formatMoney(cents, currency) : formatMoney(Math.abs(cents), currency)
   return <span className={cx('tabular whitespace-nowrap', color, className)}>{text}</span>
 }
 

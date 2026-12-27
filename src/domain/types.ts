@@ -29,6 +29,7 @@ export interface Account {
   /** Cartão de débito: conta onde as compras são debitadas. */
   linkedAccountId: string | null
   order: number
+  /** ISO 4217. Saldo, extrato e lançamentos da conta ficam nesta moeda. */
   currency: string
 }
 
@@ -43,7 +44,8 @@ export interface Category {
 /**
  * - `income` / `expense`: valor sempre positivo; o sinal vem do tipo.
  * - `transfer`: `accountId` → `toAccountId`. Pagar fatura é transferência
- *   para a conta do cartão.
+ *   para a conta do cartão. Entre contas de moedas diferentes é CÂMBIO:
+ *   `amountCents` sai na moeda da origem, `toAmountCents` entra na do destino.
  * - `adjustment`: correção de saldo (não é renda nem gasto). Valor COM sinal.
  */
 export type TransactionKind = 'income' | 'expense' | 'transfer' | 'adjustment'
@@ -62,7 +64,16 @@ export interface Transaction {
   accountId: string
   toAccountId: string | null
   categoryId: string | null
+  /** Na moeda da conta `accountId`. */
   amountCents: number
+  /** Só câmbio: quanto entra no destino, na moeda dele. Ausente = `amountCents`. */
+  toAmountCents?: number
+  /**
+   * Receita/despesa de conta em moeda estrangeira convertida para reais pela
+   * cotação do dia (`withBrlAmounts` em `fx.ts`). É o que os relatórios somam.
+   * Ausente em conta em reais.
+   */
+  brlCents?: number
   description: string
   tags: string[]
   installment: Installment | null
@@ -72,6 +83,12 @@ export interface Transaction {
   excludeFromReports: boolean
   /** uids originais do backup — tornam a reimportação idempotente. */
   sourceUids: string[]
+  /**
+   * Lançamento CALCULADO a partir de uma operação do Investimentos
+   * (`src/domain/trade-entries.ts`): não existe na tabela de lançamentos, não
+   * se edita nem se apaga por aqui — muda-se a operação.
+   */
+  tradeId?: string
 }
 
 export type RecurrenceFrequency = 'monthly' | 'unknown'

@@ -23,4 +23,4 @@ backups/
 *.mmbak
 
 # banco local do app — dado financeiro pessoal, nunca versionar
-data/
+/data/

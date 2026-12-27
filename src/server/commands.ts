@@ -13,7 +13,7 @@ import {
   type FinanceData,
 } from '@/db/finance'
 import { planAccount, planCategory, type CatalogChange, type CatalogState } from './catalog-plan'
-import { assertUnchanged, planCreate, planPayCard, planUpdate, planUpdateRecurrence, type Catalog } from './plan'
+import { assertNotFromTrade, assertUnchanged, planCreate, planPayCard, planUpdate, planUpdateRecurrence, type Catalog } from './plan'
 import { getData, getScope } from './store'
 
 /**
@@ -64,6 +64,7 @@ export async function deleteTransaction(id: string, expectedUpdatedAt = ''): Pro
   const data = await getData()
   const existing = data.transactions.find((t) => t.id === id)
   if (!existing) throw new NotFoundError('Este lançamento não existe mais. Recarregue o app.')
+  assertNotFromTrade(existing)
   // Mesma defesa da edição: não apaga uma linha que mudou por baixo.
   assertUnchanged(expectedUpdatedAt, data.stamps.get(id))
 

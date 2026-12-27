@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ExportPanel } from '@/investments/components/export-panel'
 import { Card, PageHeader } from '@/investments/components/shell'
-import { TradeForm, type ContractOption } from '@/investments/components/trade-form'
+import { TradeForm, type BrokerAccount, type ContractOption } from '@/investments/components/trade-form'
 import { TRADE_KIND_LABELS, type Asset, type Trade } from '@/investments/domain/types'
 
 /**
@@ -16,12 +16,13 @@ import { TRADE_KIND_LABELS, type Asset, type Trade } from '@/investments/domain/
 interface AssetsResponse {
   assets: Asset[]
   contracts: ContractOption[]
-  spreadsheetUrl: string
+  brokerAccounts: BrokerAccount[]
 }
 
 export default function HomePage() {
   const [assets, setAssets] = useState<Asset[]>([])
   const [contracts, setContracts] = useState<ContractOption[]>([])
+  const [brokerAccounts, setBrokerAccounts] = useState<BrokerAccount[]>([])
   const [trades, setTrades] = useState<Trade[]>([])
   const [exportableSheets, setExportableSheets] = useState<string[]>([])
   const [setupNeeded, setSetupNeeded] = useState<string | null>(null)
@@ -43,6 +44,7 @@ export default function HomePage() {
       const body = assetsBody as AssetsResponse
       setAssets(body.assets)
       setContracts(body.contracts)
+      setBrokerAccounts(body.brokerAccounts)
       setSetupNeeded(null)
 
       if (tradesResponse.ok) {
@@ -96,7 +98,7 @@ export default function HomePage() {
         {loading ? (
           <p className="text-sm text-ink-muted">Carregando…</p>
         ) : (
-          <TradeForm assets={assets} contracts={contracts} onSubmitted={() => void refresh()} />
+          <TradeForm assets={assets} contracts={contracts} brokerAccounts={brokerAccounts} onSubmitted={() => void refresh()} />
         )}
       </Card>
 
@@ -118,6 +120,9 @@ export default function HomePage() {
                   <strong>{trade.symbol}</strong>
                   <span className="tabular text-ink-muted">
                     {trade.quantity} × {formatMoney(trade.unitPrice, trade.currency)}
+                  </span>
+                  <span className={trade.accountId ? 'text-ink-muted' : 'text-negative'}>
+                    {trade.accountId ? (brokerAccounts.find((a) => a.id === trade.accountId)?.name ?? '?') : 'sem conta'}
                   </span>
                 </div>
                 <button

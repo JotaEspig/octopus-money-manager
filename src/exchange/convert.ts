@@ -15,7 +15,10 @@ export function toExchange(data: SheetData, exportedAt = new Date()): ExchangeDo
     exportedAt: exportedAt.toISOString(),
     accounts: data.accounts.map((a) => ({ ...a, archived: data.archivedAccountIds.has(a.id) })),
     categories: data.categories.map((c) => ({ ...c, archived: data.archivedCategoryIds.has(c.id) })),
-    transactions: data.transactions.map((t) => ({ ...t })),
+    // Lançamentos calculados das operações do Investimentos não são do ledger:
+    // exportá-los faria a reimportação gravá-los como lançamentos de verdade.
+    // `brlCents` é conversão de leitura (`src/domain/fx.ts`), não dado.
+    transactions: data.transactions.filter((t) => !t.tradeId).map(({ brlCents: _brl, tradeId: _trade, ...t }) => ({ ...t })),
     recurrences: data.recurrences.map((r) => ({ ...r, active: !data.inactiveRecurrenceIds.has(r.id) })),
   }
 }

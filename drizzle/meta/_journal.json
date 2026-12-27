@@ -22,6 +22,20 @@
       "when": 1798248028828,
       "tag": "0002_token_do_drive",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1798250504923,
+      "tag": "0003_conta_da_operacao",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1798251623266,
+      "tag": "0004_cambio",
+      "breakpoints": true
     }
   ]
 }

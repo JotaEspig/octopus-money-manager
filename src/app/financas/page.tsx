@@ -51,7 +51,7 @@ export default function TransactionsPage() {
   const yearly = useMemo(() => yearSummary(txs, year), [txs, year])
   const top = useMemo(() => (data ? categoryBreakdown(txs, data.categories, month, 'expense') : null), [data, txs, month])
   const netWorth = useMemo(
-    () => (data ? accountOverview(data.accounts, archivedIds, all, data.today).netWorthCents : 0),
+    () => (data ? accountOverview(data.accounts, archivedIds, all, data.today, data.fx).netWorthCents : 0),
     [data, archivedIds, all],
   )
   const weeks = useMemo(() => weeklySummary(txs, month), [txs, month])
@@ -187,16 +187,16 @@ export default function TransactionsPage() {
       {searching ? null : statement && focused && !isYear ? (
         <div className="grid grid-cols-4 gap-4">
           <StatCard label="Saldo inicial" hint="no fim do mês anterior">
-            <Money cents={statement.openingCents} tone="auto" />
+            <Money cents={statement.openingCents} tone="auto" currency={focused?.currency} />
           </StatCard>
           <StatCard label="Entradas no mês">
-            <Money cents={statement.inCents} tone="income" />
+            <Money cents={statement.inCents} tone="income" currency={focused?.currency} />
           </StatCard>
           <StatCard label="Saídas no mês">
-            <Money cents={statement.outCents} tone="expense" />
+            <Money cents={statement.outCents} tone="expense" currency={focused?.currency} />
           </StatCard>
           <StatCard label="Saldo final" {...(monthHasFuture ? { hint: 'inclui lançamentos com data futura' } : {})}>
-            <Money cents={statement.closingCents} tone="auto" />
+            <Money cents={statement.closingCents} tone="auto" currency={focused?.currency} />
           </StatCard>
         </div>
       ) : searching ? null : (
@@ -212,7 +212,7 @@ export default function TransactionsPage() {
           </StatCard>
           {focused ? (
             <StatCard label={`Saldo hoje · ${focused.name.trim()}`}>
-              <Money cents={accountToday} tone="auto" />
+              <Money cents={accountToday} tone="auto" currency={focused?.currency} />
             </StatCard>
           ) : (
             <StatCard label="Patrimônio hoje">

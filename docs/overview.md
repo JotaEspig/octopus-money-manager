@@ -24,11 +24,14 @@ Não existe fórmula duplicada aqui.
 
 - **Patrimônio total** = patrimônio de Finanças + valor da carteira.
 - **Patrimônio de Finanças** = saldo de TODAS as contas na data de hoje
-  (lançamento futuro não conta), com cartões negativos quando há fatura. Inclui
-  as contas do tipo `investment`: no Money Manager elas são dinheiro parado em
-  corretora, coisa que a carteira não registra — não há dupla contagem.
-  (Decisão do usuário em 2026-12-25. Se um dia a carteira passar a registrar
-  caixa de corretora, rever.)
+  (lançamento futuro não conta), com cartões negativos quando há fatura. Conta
+  em dólar entra convertida pela PTAX de hoje; no histórico mensal, pela do fim
+  do mês (`docs/domain.md`, "Moedas e câmbio"). Inclui
+  as contas do tipo `investment`: são o **caixa da corretora**, e a carteira
+  guarda só os ativos — não há dupla contagem. Cada compra tira do caixa e põe
+  na carteira o mesmo valor; venda e provento fazem o inverso
+  (`docs/domain.md`, "Caixa da corretora"). A rota lê o Finanças com
+  `withTrades`.
 - **Composição** ("Onde está o patrimônio"): só o positivo, por grupo de conta
   (Contas, Poupança/Reserva, Conta investimento, Dinheiro, Outros) e por classe
   de ativo. Dívidas aparecem à parte. O centro da rosca é "Bruto" (antes das

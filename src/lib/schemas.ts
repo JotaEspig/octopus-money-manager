@@ -35,6 +35,12 @@ const base = {
   toAccountId: z.string().min(1).nullish(),
   categoryId: z.string().min(1).nullish(),
   amount: money,
+  /**
+   * Só câmbio (transferência entre contas de moedas diferentes): quanto ENTRA
+   * no destino, na moeda dele. Se é câmbio ou não, quem decide é o plano, que
+   * conhece as moedas das contas (`plan.ts`).
+   */
+  toAmount: money.nullish(),
   description: z.string().max(200, 'No máximo 200 caracteres').default(''),
   tags: z.array(z.string().trim().min(1).max(40)).max(10).default([]),
   excludeFromReports: z.boolean().default(false),
@@ -45,6 +51,7 @@ type Draft = {
   accountId: string
   toAccountId?: string | null | undefined
   amount: number
+  toAmount?: number | null | undefined
   installments?: number
   repeatMonthly?: boolean
 }
@@ -56,6 +63,8 @@ function crossChecks(v: Draft, ctx: z.RefinementCtx) {
     if (!v.toAccountId) issue('toAccountId', 'Escolha a conta de destino')
     else if (v.toAccountId === v.accountId) issue('toAccountId', 'Origem e destino são a mesma conta')
   }
+  if (v.toAmount != null && v.kind !== 'transfer') issue('toAmount', 'Valor recebido só existe em transferência (câmbio)')
+  if (v.toAmount != null && v.toAmount <= 0) issue('toAmount', 'O valor recebido deve ser positivo')
   if (v.kind === 'adjustment') {
     if (v.amount === 0) issue('amount', 'O ajuste não pode ser zero')
   } else if (v.amount <= 0) {
@@ -129,6 +138,9 @@ export type UpdateRecurrenceInput = z.infer<typeof updateRecurrenceSchema>
 
 const ACCOUNT_KINDS = ['cash', 'account', 'credit_card', 'debit_card', 'savings', 'loan', 'prepaid', 'investment', 'overdraft', 'insurance', 'other'] as const
 
+/** Moedas que uma conta pode ter. As do mercado (`src/market/`): PTAX existe para elas. */
+export const ACCOUNT_CURRENCIES = ['BRL', 'USD'] as const
+
 const day = z.number('Informe o dia').int('Use um número inteiro').min(1, 'Entre 1 e 31').max(31, 'Entre 1 e 31')
 
 /** Conta, cartão ou reserva. `initialBalance` só vale na criação (vira um ajuste de saldo). */
@@ -141,8 +153,13 @@ export const accountInputSchema = z
     linkedAccountId: z.string().min(1).nullish(),
     archived: z.boolean().default(false),
     initialBalance: money.nullish(),
+    /** Ausente na edição = mantém. Na criação, padrão BRL. */
+    currency: z.enum(ACCOUNT_CURRENCIES).optional(),
   })
   .superRefine((v, ctx) => {
+    if (v.currency && v.currency !== 'BRL' && (v.kind === 'credit_card' || v.kind === 'debit_card')) {
+      ctx.addIssue({ code: 'custom', path: ['currency'], message: 'Cartão só em reais' })
+    }
     if (v.kind === 'credit_card') {
       if (v.closingDay == null) ctx.addIssue({ code: 'custom', path: ['closingDay'], message: 'Informe o dia de fechamento' })
       if (v.dueDay == null) ctx.addIssue({ code: 'custom', path: ['dueDay'], message: 'Informe o dia de vencimento' })

@@ -23,6 +23,9 @@ export interface AccountPerspective {
  * e, embaixo, uma linha por lançamento. Clicar na linha abre a edição.
  */
 export function TransactionTable({ days, showYear = false, perspective }: { days: DayGroup[]; showYear?: boolean; perspective?: AccountPerspective }) {
+  const { accountById } = useApp()
+  // No extrato, os valores são na moeda da conta filtrada.
+  const perspectiveCurrency = perspective ? accountById.get(perspective.accountId)?.currency || 'BRL' : 'BRL'
   return (
     <table className="w-full table-fixed border-collapse text-sm">
       <colgroup>
@@ -54,10 +57,10 @@ export function TransactionTable({ days, showYear = false, perspective }: { days
                 {perspective?.closingByDay?.has(day.date) ? (
                   <span className="flex items-center gap-1.5">
                     <span className="font-medium text-ink-muted">Saldo do dia</span>
-                    <Money cents={perspective.closingByDay.get(day.date) ?? 0} signed />
+                    <Money cents={perspective.closingByDay.get(day.date) ?? 0} currency={perspectiveCurrency} signed />
                   </span>
                 ) : perspective ? (
-                  <Money cents={day.items.reduce((s, t) => s + effectOn(t, perspective.accountId), 0)} tone="auto" signed />
+                  <Money cents={day.items.reduce((s, t) => s + effectOn(t, perspective.accountId), 0)} currency={perspectiveCurrency} tone="auto" signed />
                 ) : (
                   <span className="flex gap-4">
                     {day.incomeCents > 0 ? <Money cents={day.incomeCents} tone="income" /> : null}
@@ -83,18 +86,29 @@ function Row({ t, perspective }: { t: Transaction; perspective?: AccountPerspect
   const category = t.categoryId ? categoryById.get(t.categoryId) : undefined
   const parent = category?.parentId ? categoryById.get(category.parentId) : undefined
 
-  const title =
-    t.kind === 'transfer' ? 'Transferência' : t.kind === 'adjustment' ? 'Ajuste de saldo' : category ? (parent ? `${parent.name} › ${category.name}` : category.name) : 'Sem categoria'
+  // Lançamento calculado de uma operação do Investimentos: só leitura aqui.
+  const fromTrade = Boolean(t.tradeId)
+  const fromCurrency = accountById.get(t.accountId)?.currency || 'BRL'
+  const toCurrency = t.toAccountId ? accountById.get(t.toAccountId)?.currency || 'BRL' : fromCurrency
+  const exchange = t.kind === 'transfer' && fromCurrency !== toCurrency
+  const title = fromTrade
+    ? 'Investimentos'
+    : exchange ? 'Câmbio'
+    : t.kind === 'transfer' ? 'Transferência' : t.kind === 'adjustment' ? 'Ajuste de saldo' : category ? (parent ? `${parent.name} › ${category.name}` : category.name) : 'Sem categoria'
   const tone = t.kind === 'income' ? 'income' : t.kind === 'expense' ? 'expense' : 'neutral'
 
   return (
     <tr
-      tabIndex={0}
-      role="button"
-      aria-label={`Editar: ${title}`}
-      className="cursor-pointer border-t border-border/60 transition-colors hover:bg-surface-sunken/60 focus-visible:bg-surface-sunken/60 focus-visible:outline-none"
-      onClick={() => setDialog({ type: 'edit', transaction: t })}
-      onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), setDialog({ type: 'edit', transaction: t }))}
+      {...(fromTrade
+        ? { title: 'Vem de uma operação do Investimentos — muda-se lá', className: 'border-t border-border/60' }
+        : {
+            tabIndex: 0,
+            role: 'button',
+            'aria-label': `Editar: ${title}`,
+            className: 'cursor-pointer border-t border-border/60 transition-colors hover:bg-surface-sunken/60 focus-visible:bg-surface-sunken/60 focus-visible:outline-none',
+            onClick: () => setDialog({ type: 'edit', transaction: t }),
+            onKeyDown: (e: React.KeyboardEvent) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), setDialog({ type: 'edit', transaction: t })),
+          })}
     >
       <td className={cx('truncate px-5 py-2.5 font-medium', (t.kind === 'transfer' || t.kind === 'adjustment' || !category) && 'text-ink-muted', t.excludeFromReports && 'opacity-60')}>{title}</td>
       <td className="truncate py-2.5 pr-3 text-ink-muted">{t.description}</td>
@@ -131,9 +145,15 @@ function Row({ t, perspective }: { t: Transaction; perspective?: AccountPerspect
       </td>
       <td className="px-5 py-2.5 text-right font-semibold">
         {perspective ? (
-          <Money cents={effectOn(t, perspective.accountId)} tone="auto" signed />
+          <Money cents={effectOn(t, perspective.accountId)} currency={t.toAccountId === perspective.accountId ? toCurrency : fromCurrency} tone="auto" signed />
+        ) : exchange ? (
+          // Câmbio: o que saiu e o que entrou, cada um na sua moeda.
+          <span className="flex flex-col items-end leading-tight">
+            <Money cents={t.amountCents} currency={fromCurrency} />
+            <span className="text-xs font-normal text-ink-muted">→ <Money cents={t.toAmountCents ?? t.amountCents} currency={toCurrency} className="text-ink-muted" /></span>
+          </span>
         ) : (
-          <Money cents={t.amountCents} tone={t.kind === 'adjustment' ? 'auto' : tone} />
+          <Money cents={t.amountCents} currency={fromCurrency} tone={t.kind === 'adjustment' ? 'auto' : tone} />
         )}
       </td>
     </tr>

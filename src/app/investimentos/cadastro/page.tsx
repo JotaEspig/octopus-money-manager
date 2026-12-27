@@ -128,7 +128,7 @@ function TargetsCard() {
 
 function AssetRow({ asset, onSaved }: { asset: Asset; onSaved: () => void }) {
   const [editing, setEditing] = useState(false)
-  const [form, setForm] = useState({ name: asset.name, broker: asset.broker, objective: asset.objective, exchange: asset.exchange })
+  const [form, setForm] = useState({ name: asset.name, objective: asset.objective, exchange: asset.exchange })
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const exchanges: readonly Exchange[] = asset.assetClass === 'fixed_income' ? [] : CLASS_EXCHANGES[asset.assetClass]
@@ -167,12 +167,9 @@ function AssetRow({ asset, onSaved }: { asset: Asset; onSaved: () => void }) {
       <p className="font-semibold">
         {asset.symbol} <span className="font-normal text-ink-muted">· {ASSET_CLASS_LABELS[asset.assetClass]}</span>
       </p>
-      <div className="grid gap-3 md:grid-cols-4">
+      <div className="grid gap-3 md:grid-cols-3">
         <Field label="Nome">
           <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-        </Field>
-        <Field label="Corretora">
-          <Input value={form.broker} onChange={(e) => setForm({ ...form, broker: e.target.value })} />
         </Field>
         <Field label="Objetivo">
           <Select value={form.objective} onChange={(e) => setForm({ ...form, objective: e.target.value as Objective })}>
@@ -356,7 +353,7 @@ export default function RegistryPage() {
             {[...data.assets]
               .sort((a, b) => a.symbol.localeCompare(b.symbol))
               .map((a) => (
-                <AssetRow key={`${a.symbol}-${a.exchange}-${a.name}-${a.objective}-${a.broker}`} asset={a} onSaved={onSaved} />
+                <AssetRow key={`${a.symbol}-${a.exchange}-${a.name}-${a.objective}`} asset={a} onSaved={onSaved} />
               ))}
           </ul>
         )}

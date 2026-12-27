@@ -19,6 +19,7 @@ function trade(
     fees: 0,
     fxRate: 1,
     note: '',
+    accountId: null,
     ...overrides,
   }
 }

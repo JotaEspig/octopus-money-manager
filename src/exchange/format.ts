@@ -81,7 +81,13 @@ export const exchangeTransactionSchema = z
     accountId: id.describe('ID da conta (origem, na transferência).'),
     toAccountId: ref('ID da conta destino. Obrigatório em transfer; null nos outros tipos.'),
     categoryId: ref('ID de categoria do mesmo tipo do lançamento (income/expense). null em transfer e adjustment, ou se não tiver categoria.'),
-    amountCents: cents('Valor em centavos inteiros (R$ 12,34 = 1234). Positivo, exceto em adjustment; nunca zero.'),
+    amountCents: cents('Valor em centavos inteiros da moeda da conta (R$ 12,34 = 1234). Positivo, exceto em adjustment; nunca zero.'),
+    toAmountCents: z
+      .number()
+      .int()
+      .positive()
+      .optional()
+      .describe('Só câmbio (transfer entre contas de moedas diferentes): quanto entrou no destino, em centavos da moeda dele. Obrigatório nesse caso; omita nos outros.'),
     description: text(500, 'Descrição livre.'),
     tags: z.array(z.string().trim().min(1).max(50)).default([]).describe('Etiquetas.'),
     installment: z

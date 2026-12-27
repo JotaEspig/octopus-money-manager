@@ -1,7 +1,12 @@
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { BASE_CURRENCY, fxTableWithFallback, withBrlAmounts, type FxTable } from '@/domain/fx'
+import { withTradeEntries, type TradeCashMove } from '@/domain/trade-entries'
 import type { Account, Category, Recurrence, Transaction } from '@/domain/types'
+import { tradeCashCents } from '@/investments/domain/cash'
+import { TRADE_KIND_LABELS, type Trade } from '@/investments/domain/types'
 import type { Db } from './client'
-import { accounts, categories, recurrences, transactionSources, transactionTags, transactions, users } from './schema'
+import { readFx } from './market'
+import { accounts, categories, recurrences, trades, transactionSources, transactionTags, transactions, users } from './schema'
 
 /**
  * Finanças no banco. Lê e grava nos MESMOS tipos do domínio que o app usa com
@@ -19,6 +24,11 @@ export interface FinanceData {
   inactiveRecurrenceIds: Set<string>
   /** `updated_at` de cada lançamento e recorrência, por id — base do conflito otimista. */
   stamps: Map<string, string>
+  /**
+   * Cotações (PTAX, ou a taxa dos câmbios lançados) das moedas das contas, para
+   * converter totais em reais (`src/domain/fx.ts`). Vazio sem `withTrades`.
+   */
+  fx: FxTable
   /** Linhas ilegíveis: sempre vazio no banco (os tipos garantem), mantido pela forma. */
   issues: { sheet: string; row: number; messages: string[] }[]
 }
@@ -46,8 +56,17 @@ export async function inTransaction<T>(db: Db, fn: (tx: Tx) => Promise<T>): Prom
 // ---------------------------------------------------------------------------
 // Leitura
 
-export async function readFinance(db: Db, userId: string): Promise<FinanceData> {
-  const [accountRows, categoryRows, recurrenceRows, transactionRows, tagRows, sourceRows] = await Promise.all([
+/**
+ * O ledger de finanças. Com `withTrades`, é a VISÃO do app: junta as operações
+ * do Investimentos como lançamentos calculados nas contas das corretoras
+ * (`src/domain/trade-entries.ts`), carrega as cotações das moedas das contas e
+ * converte para reais a receita/despesa em moeda estrangeira (`brlCents`) — é
+ * assim que app, MCP e Visão geral leem.
+ * Sem, é só o que está na tabela: quem GRAVA a partir do que leu (importação,
+ * recuperação ao abrir) usa assim, para nunca persistir uma projeção.
+ */
+export async function readFinance(db: Db, userId: string, options: { withTrades?: boolean } = {}): Promise<FinanceData> {
+  const [accountRows, categoryRows, recurrenceRows, transactionRows, tagRows, sourceRows, moves] = await Promise.all([
     db.select().from(accounts).where(eq(accounts.userId, userId)).orderBy(accounts.sortOrder, accounts.name),
     db.select().from(categories).where(eq(categories.userId, userId)).orderBy(categories.sortOrder, categories.name),
     db.select().from(recurrences).where(eq(recurrences.userId, userId)),
@@ -58,7 +77,15 @@ export async function readFinance(db: Db, userId: string): Promise<FinanceData> 
       .orderBy(transactions.date, transactions.createdAt),
     db.select().from(transactionTags).where(eq(transactionTags.userId, userId)),
     db.select().from(transactionSources).where(eq(transactionSources.userId, userId)),
+    options.withTrades ? readTradeMoves(db, userId) : Promise.resolve([]),
   ])
+
+  const currencyOf = new Map(accountRows.map((r) => [r.id, r.currency || BASE_CURRENCY]))
+  const foreign = [...new Set(currencyOf.values())].filter((c) => c !== BASE_CURRENCY)
+  const ptax: Record<string, { date: string; rate: number }[]> = {}
+  if (options.withTrades) {
+    for (const c of foreign) ptax[c] = (await readFx(db, c)).map((p) => ({ date: p.date, rate: p.value }))
+  }
 
   const tagsOf = groupValues(tagRows.map((r) => [r.transactionId, r.tag]))
   const sourcesOf = groupValues(sourceRows.map((r) => [r.transactionId, r.sourceUid]))
@@ -74,6 +101,7 @@ export async function readFinance(db: Db, userId: string): Promise<FinanceData> 
       toAccountId: r.toAccountId,
       categoryId: r.categoryId,
       amountCents: r.amountCents,
+      ...(r.toAmountCents !== null ? { toAmountCents: r.toAmountCents } : {}),
       description: r.description,
       tags: tagsOf.get(r.id) ?? [],
       installment:
@@ -102,8 +130,7 @@ export async function readFinance(db: Db, userId: string): Promise<FinanceData> 
     }
   })
 
-  return {
-    accounts: accountRows.map((r) => ({
+  const accountList: Account[] = accountRows.map((r) => ({
       id: r.id,
       name: r.name,
       kind: r.kind as Account['kind'],
@@ -113,16 +140,47 @@ export async function readFinance(db: Db, userId: string): Promise<FinanceData> 
       linkedAccountId: r.linkedAccountId,
       order: r.sortOrder,
       currency: r.currency,
-    })),
+    }))
+  const ledger = withTradeEntries(txs, moves.map((m) => ({ ...m, cents: m.centsIn(currencyOf.get(m.accountId) ?? BASE_CURRENCY) })))
+  const fx = options.withTrades ? fxTableWithFallback(ptax, ledger, accountList) : {}
+
+  return {
+    accounts: accountList,
     categories: categoryRows.map((r) => ({ id: r.id, name: r.name, type: r.type as Category['type'], parentId: r.parentId, order: r.sortOrder })),
-    transactions: txs,
+    transactions: options.withTrades ? withBrlAmounts(ledger, accountList, fx) : ledger,
     recurrences: recs,
     archivedAccountIds: new Set(accountRows.filter((r) => r.archivedAt).map((r) => r.id)),
     archivedCategoryIds: new Set(categoryRows.filter((r) => r.archivedAt).map((r) => r.id)),
     inactiveRecurrenceIds: new Set(recurrenceRows.filter((r) => !r.active).map((r) => r.id)),
     stamps,
+    fx,
     issues: [],
   }
+}
+
+/** Operações ligadas a uma conta; o efeito no caixa sai da carteira, na moeda da conta. */
+async function readTradeMoves(db: Db, userId: string): Promise<(Omit<TradeCashMove, 'cents'> & { centsIn: (currency: string) => number })[]> {
+  const rows = await db
+    .select()
+    .from(trades)
+    .where(and(eq(trades.userId, userId), isNull(trades.deletedAt), sql`${trades.accountId} IS NOT NULL`))
+    .orderBy(trades.date, trades.createdAt)
+  return rows.map((r) => {
+    const trade: Trade = {
+      id: r.id,
+      date: r.date,
+      kind: r.kind as Trade['kind'],
+      symbol: r.symbol,
+      quantity: r.quantity,
+      unitPrice: r.unitPrice,
+      currency: r.currency as Trade['currency'],
+      fees: r.fees,
+      fxRate: r.fxRate,
+      note: r.note,
+      accountId: r.accountId,
+    }
+    return { tradeId: r.id, date: r.date, accountId: r.accountId!, centsIn: (currency: string) => tradeCashCents(trade, currency), description: `${TRADE_KIND_LABELS[trade.kind]} ${r.symbol}` }
+  })
 }
 
 function groupValues(pairs: [string, string][]): Map<string, string[]> {
@@ -261,6 +319,7 @@ export async function saveTransactions(db: Conn, userId: string, list: readonly 
           toAccountId: t.toAccountId,
           categoryId: t.categoryId,
           amountCents: t.amountCents,
+          toAmountCents: t.toAmountCents ?? null,
           description: t.description,
           excludedFromReports: t.excludeFromReports,
           installmentGroupId: t.installment?.groupId ?? null,
@@ -279,6 +338,7 @@ export async function saveTransactions(db: Conn, userId: string, list: readonly 
           toAccountId: sql`excluded.to_account_id`,
           categoryId: sql`excluded.category_id`,
           amountCents: sql`excluded.amount_cents`,
+          toAmountCents: sql`excluded.to_amount_cents`,
           description: sql`excluded.description`,
           excludedFromReports: sql`excluded.excluded_from_reports`,
           installmentGroupId: sql`excluded.installment_group_id`,

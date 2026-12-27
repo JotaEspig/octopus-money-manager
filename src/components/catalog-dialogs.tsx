@@ -3,7 +3,7 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { ApiError } from '@/lib/client-api'
 import { parseMoneyInput } from '@/lib/money'
-import { accountInputSchema, categoryInputSchema, fieldErrors } from '@/lib/schemas'
+import { ACCOUNT_CURRENCIES, accountInputSchema, categoryInputSchema, fieldErrors } from '@/lib/schemas'
 import { ACCOUNT_KIND_LABEL } from '@/domain/labels'
 import { useApp } from './data-provider'
 import { Banner, Field, Sheet, cx, inputClass, useFieldErrors } from './ui'
@@ -26,6 +26,10 @@ export function AccountDialog({ accountId }: { accountId?: string }) {
   const [dueDay, setDueDay] = useState(account?.dueDay?.toString() ?? '')
   const [linkedId, setLinkedId] = useState(account?.linkedAccountId ?? '')
   const [initial, setInitial] = useState('')
+  const [currency, setCurrency] = useState<(typeof ACCOUNT_CURRENCIES)[number]>((account?.currency as (typeof ACCOUNT_CURRENCIES)[number]) || 'BRL')
+  // Moeda só muda enquanto a conta não tem lançamento próprio (o servidor confere).
+  const hasOwnEntries = Boolean(accountId && data?.transactions.some((t) => !t.tradeId && (t.accountId === accountId || t.toAccountId === accountId)))
+  const isCard = kind === 'credit_card' || kind === 'debit_card'
   const [archived, setArchived] = useState(accountId ? archivedIds.has(accountId) : false)
   const { errors, setErrors, clearOnChange } = useFieldErrors()
   const [failure, setFailure] = useState<ApiError | null>(null)
@@ -49,6 +53,7 @@ export function AccountDialog({ accountId }: { accountId?: string }) {
       linkedAccountId: kind === 'debit_card' ? linkedId || null : null,
       archived,
       initialBalance: !account && balance !== null ? balance / 100 : null,
+      currency: isCard ? 'BRL' : currency,
     })
     if (!parsed.success) {
       setErrors(fieldErrors(parsed.error))
@@ -84,6 +89,21 @@ export function AccountDialog({ accountId }: { accountId?: string }) {
             ))}
           </select>
         </Field>
+
+        {!isCard ? (
+          <Field label="Moeda" error={errors.currency}>
+            <select name="currency" className={inputClass} value={currency} disabled={hasOwnEntries} onChange={(e) => setCurrency(e.target.value as (typeof ACCOUNT_CURRENCIES)[number])}>
+              {ACCOUNT_CURRENCIES.map((c) => (
+                <option key={c} value={c}>
+                  {c === 'BRL' ? 'Real (R$)' : 'Dólar (US$)'}
+                </option>
+              ))}
+            </select>
+            <span className="text-xs text-ink-muted">
+              {hasOwnEntries ? 'A conta já tem lançamentos: a moeda não muda mais.' : 'Saldo e lançamentos ficam nesta moeda; os totais convertem para reais.'}
+            </span>
+          </Field>
+        ) : null}
 
         {kind === 'credit_card' ? (
           <div className="grid grid-cols-2 gap-3">

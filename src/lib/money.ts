@@ -32,6 +32,15 @@ export function formatBRL(cents: number): string {
   return `${sign}R$ ${reais},${(abs % 100).toString().padStart(2, '0')}`
 }
 
+/** Símbolo de cada moeda de conta; as outras aparecem pelo código ISO. */
+const SYMBOLS: Record<string, string> = { BRL: 'R$', USD: 'US$' }
+
+/** Como `formatBRL`, na moeda dada: `US$ 1.234,56`. */
+export function formatMoney(cents: number, currency = 'BRL'): string {
+  if (currency === 'BRL') return formatBRL(cents)
+  return formatBRL(cents).replace('R$', SYMBOLS[currency] ?? currency)
+}
+
 /**
  * Divide `totalCents` em `parts` parcelas inteiras que SOMAM exatamente o total.
  * O resto vai para as primeiras parcelas (1 centavo cada), como o banco faz.

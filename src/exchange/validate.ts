@@ -120,14 +120,20 @@ export function validateExchange(doc: ExchangeDoc, existing: Existing): string[]
   }
 
   // `recurrenceId` não é conferido: a regra pode já ter sido apagada e a referência fica.
+  const currencyOf = (id: string | null) => (id ? (accountById.get(id)?.currency ?? 'BRL') : 'BRL')
+  const crossCurrency = (m: { kind: string; accountId: string; toAccountId: string | null }) =>
+    m.kind === 'transfer' && m.toAccountId !== null && currencyOf(m.accountId) !== currencyOf(m.toAccountId)
   doc.transactions.forEach((t, i) => {
     const at = where('transactions', i, t.id)
     checkMovement(at, t)
+    if (crossCurrency(t) && t.toAmountCents === undefined) add(`${at}: câmbio (${currencyOf(t.accountId)} → ${currencyOf(t.toAccountId)}) precisa de toAmountCents`)
+    if (!crossCurrency(t) && t.toAmountCents !== undefined) add(`${at}: toAmountCents só vale em câmbio (transfer entre moedas diferentes)`)
     if (t.installment && t.installment.number > t.installment.total) add(`${at}: parcela ${t.installment.number} de ${t.installment.total}`)
   })
   doc.recurrences.forEach((r, i) => {
     const at = where('recurrences', i, r.id)
     checkMovement(at, r)
+    if (crossCurrency(r)) add(`${at}: recorrência não pode ser câmbio (a cotação muda a cada vez)`)
     if (r.endDate !== null && r.endDate < r.nextDate) add(`${at}: endDate antes de nextDate`)
   })
 

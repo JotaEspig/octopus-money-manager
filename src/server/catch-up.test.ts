@@ -9,13 +9,13 @@ import { fakeMarket } from '@/market/testing'
 import { ensureCaughtUp, runCatchUp } from './catch-up'
 
 const T = '2026-12-01T12:00:00.000Z'
-const wege: Asset = { symbol: 'WEGE3', name: 'WEG', assetClass: 'br_stock', currency: 'BRL', broker: '', objective: 'growth', exchange: 'b3' }
-const vuaa: Asset = { symbol: 'VUAA', name: 'Vanguard', assetClass: 'intl_stock', currency: 'USD', broker: '', objective: 'growth', exchange: 'us' }
+const wege: Asset = { symbol: 'WEGE3', name: 'WEG', assetClass: 'br_stock', currency: 'BRL', objective: 'growth', exchange: 'b3' }
+const vuaa: Asset = { symbol: 'VUAA', name: 'Vanguard', assetClass: 'intl_stock', currency: 'USD', objective: 'growth', exchange: 'us' }
 const selic: FixedIncomeContract = {
   symbol: 'RF-SELIC', name: 'Tesouro Selic', issuer: 'Tesouro', indexer: 'cdi', rate: 1, issueDate: '2026-12-18', maturity: '2031-03-01', dailyLiquidity: true, fgc: false, marketValue: 0, objective: 'liquidity',
 }
 const buy = (id: string, symbol: string, date: string, extra: Partial<Trade> = {}): Trade => ({
-  id, date, kind: 'buy', symbol, quantity: 1, unitPrice: 1, currency: 'BRL', fees: 0, fxRate: 1, note: '', ...extra,
+  id, date, kind: 'buy', symbol, quantity: 1, unitPrice: 1, currency: 'BRL', fees: 0, fxRate: 1, note: '', accountId: null, ...extra,
 })
 
 let conn: OpenDb

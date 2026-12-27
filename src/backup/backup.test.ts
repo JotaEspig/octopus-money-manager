@@ -18,8 +18,8 @@ beforeEach(async () => {
       { id: 't1', kind: 'expense', date: '2026-12-10', accountId: 'bank', toAccountId: null, categoryId: 'food', amountCents: 1234, description: 'x', tags: ['a'], installment: null, recurrenceId: null, excludeFromReports: false, sourceUids: ['uid1'] },
       { id: 't2', kind: 'expense', date: '2026-12-11', accountId: 'bank', toAccountId: null, categoryId: 'food', amountCents: 99, description: '', tags: [], installment: null, recurrenceId: null, excludeFromReports: false, sourceUids: [] },
     ], T)
-    await saveAssets(t, 'u1', [{ symbol: 'WEGE3', name: 'WEG', assetClass: 'br_stock', currency: 'BRL', broker: '', objective: 'growth', exchange: 'b3' }], T)
-    await saveTrades(t, 'u1', [{ id: 'x1', date: '2026-12-10', kind: 'buy', symbol: 'WEGE3', quantity: 10, unitPrice: 46, currency: 'BRL', fees: 0, fxRate: 1, note: '' }], T)
+    await saveAssets(t, 'u1', [{ symbol: 'WEGE3', name: 'WEG', assetClass: 'br_stock', currency: 'BRL', objective: 'growth', exchange: 'b3' }], T)
+    await saveTrades(t, 'u1', [{ id: 'x1', date: '2026-12-10', kind: 'buy', symbol: 'WEGE3', quantity: 10, unitPrice: 46, currency: 'BRL', fees: 0, fxRate: 1, note: '', accountId: null }], T)
     await saveTargets(t, 'u1', 'class', new Map([['br_stock', 0.3]]))
   })
   await deleteTransaction(conn.db, 'u1', 't2', T)

@@ -46,8 +46,11 @@ No app: *Mais → Exportar e formato JSON* (baixa dados, schema e exemplo) e
   `linkedAccountId` aponta para conta sem vínculo.
 - Lançamento: `transfer` exige `toAccountId` (diferente da origem); só ele o tem.
   `categoryId` só em `income`/`expense`, de categoria do mesmo tipo.
-  `amountCents` nunca zero; positivo, exceto em `adjustment`.
-- Recorrência: `endDate` não antes de `nextDate`.
+  `amountCents` nunca zero; positivo, exceto em `adjustment`; na moeda da conta.
+- Câmbio (`transfer` entre contas de `currency` diferente) exige
+  `toAmountCents`: o que entrou, na moeda do destino. Fora disso o campo não
+  existe.
+- Recorrência: `endDate` não antes de `nextDate`; nunca é câmbio.
 
 Até 50 problemas são listados de uma vez, com o caminho (`transactions[3].date`).
 **Qualquer problema recusa o arquivo inteiro**: nada é gravado pela metade.

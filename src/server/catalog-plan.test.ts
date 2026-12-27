@@ -150,3 +150,22 @@ describe('applyToCatalog', () => {
     expect(applyToCatalog(list, [{ id: 'b', v: 9 }, { id: 'c', v: 3 }])).toEqual([{ id: 'a', v: 1 }, { id: 'b', v: 9 }, { id: 'c', v: 3 }])
   })
 })
+
+describe('planAccount — moeda', () => {
+  it('nasce na moeda escolhida (padrão real)', () => {
+    expect(planAccount(accountIn({ currency: 'USD', kind: 'investment' }), null, state(), deps).accounts[0]?.currency).toBe('USD')
+    expect(planAccount(accountIn(), null, state(), deps).accounts[0]?.currency).toBe('BRL')
+  })
+
+  it('só muda enquanto a conta não tem lançamento próprio; operações da carteira não contam', () => {
+    expect(() => planAccount(accountIn({ name: 'Itaú', currency: 'USD' }), 'bank', state(), deps)).toThrow(/não muda mais/)
+    const s = state({ accounts: [...state().accounts, acct('corretora', 'Corretora', { kind: 'investment' })], transactions: [tx({ id: 'trade:1', kind: 'adjustment', accountId: 'corretora', tradeId: '1' })] })
+    expect(planAccount(accountIn({ name: 'Corretora', kind: 'investment', currency: 'USD' }), 'corretora', s, deps).accounts[0]?.currency).toBe('USD')
+  })
+
+  it('editar sem informar a moeda mantém a atual; cartão só em real', () => {
+    const s = state({ accounts: [...state().accounts, acct('usd', 'Avenue', { kind: 'investment', currency: 'USD' })] })
+    expect(planAccount(accountIn({ name: 'Avenue', kind: 'investment' }), 'usd', s, deps).accounts[0]?.currency).toBe('USD')
+    expect(() => accountIn({ kind: 'credit_card', closingDay: 1, dueDay: 5, currency: 'USD' })).toThrow(/Cartão só em reais/)
+  })
+})

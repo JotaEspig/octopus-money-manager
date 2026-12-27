@@ -66,6 +66,22 @@ export function planAccount(
     if (linked.kind === 'credit_card' || linked.kind === 'debit_card') throw new InputError('O cartão de débito deve ser vinculado a uma conta, não a outro cartão.')
   }
 
+  // Conta que é caixa de corretora (operações do Investimentos apontam para ela)
+  // continua sendo de investimento: senão a operação sai do caixa de um banco.
+  if (existing?.kind === 'investment' && input.kind !== 'investment' && state.transactions.some((t) => t.tradeId && t.accountId === existing.id)) {
+    throw new InputError(`"${existing.name.trim()}" tem operações do Investimentos ligadas a ela e precisa continuar do tipo Investimento.`)
+  }
+
+  // Moeda: os valores gravados são na moeda da conta, então trocá-la com
+  // lançamento próprio reescreveria o sentido deles. As operações da carteira
+  // são recalculadas e não contam.
+  const currency = input.currency ?? existing?.currency ?? 'BRL'
+  if (existing && currency !== (existing.currency || 'BRL')) {
+    const own = state.transactions.some((t) => !t.tradeId && (t.accountId === existing.id || t.toAccountId === existing.id))
+    if (own) throw new InputError(`"${existing.name.trim()}" já tem lançamentos em ${existing.currency}; a moeda não muda mais. Crie outra conta.`)
+  }
+  if (currency !== 'BRL' && (input.kind === 'credit_card' || input.kind === 'debit_card')) throw new InputError('Cartão só em reais.')
+
   const isCredit = input.kind === 'credit_card'
   const account: Account = {
     id: existing?.id ?? deps.newId(),
@@ -76,7 +92,7 @@ export function planAccount(
     dueDay: isCredit ? (input.dueDay ?? null) : null,
     linkedAccountId: input.kind === 'debit_card' ? (input.linkedAccountId ?? null) : null,
     order: existing?.order ?? Math.max(0, ...state.accounts.map((a) => a.order)) + 1,
-    currency: existing?.currency ?? 'BRL',
+    currency,
   }
 
   const change = empty(state)

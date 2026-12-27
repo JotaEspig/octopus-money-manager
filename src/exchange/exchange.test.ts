@@ -53,6 +53,28 @@ describe('formato de troca JSON', () => {
     expect(() => parseExchange(base({ accounts: [{ id: '=HACK()', name: 'X', kind: 'cash' }] }))).toThrow(ExchangeValidationError)
   })
 
+  it('câmbio: entre moedas exige toAmountCents; na mesma moeda e em recorrência, não', () => {
+    const accounts = [
+      { id: 'a1', name: 'Banco', kind: 'account' as const },
+      { id: 'u1', name: 'Corretora', kind: 'investment' as const, currency: 'USD' },
+    ]
+    const ok = problems(base({ accounts, transactions: [{ id: 't1', kind: 'transfer', date: '2026-01-01', accountId: 'a1', toAccountId: 'u1', amountCents: 510000, toAmountCents: 100000 }] }))
+    expect(ok).toEqual([])
+    const all = problems(
+      base({
+        accounts,
+        transactions: [
+          { id: 't1', kind: 'transfer', date: '2026-01-01', accountId: 'a1', toAccountId: 'u1', amountCents: 510000 },
+          { id: 't2', kind: 'income', date: '2026-01-01', accountId: 'a1', amountCents: 100, toAmountCents: 100 },
+        ],
+        recurrences: [{ id: 'r1', kind: 'transfer', frequency: 'monthly', accountId: 'a1', toAccountId: 'u1', amountCents: 100, nextDate: '2026-02-01' }],
+      }),
+    ).join('\n')
+    expect(all).toContain('precisa de toAmountCents')
+    expect(all).toContain('toAmountCents só vale em câmbio')
+    expect(all).toContain('recorrência não pode ser câmbio')
+  })
+
   it('coerência: referências, tipos e unicidade', () => {
     const p = problems(
       base({
@@ -110,6 +132,7 @@ describe('formato de troca JSON', () => {
     const src = fromExchange(doc)
     const data: SheetData = {
       ...src,
+      fx: {},
       archivedAccountIds: new Set(['carteira']),
       archivedCategoryIds: new Set(),
       inactiveRecurrenceIds: new Set(['aluguel']),

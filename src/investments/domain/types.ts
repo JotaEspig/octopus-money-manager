@@ -133,6 +133,12 @@ export interface Trade {
   /** Cotação da moeda em BRL na data da operação. Sempre 1 quando `currency` é BRL. */
   fxRate: number
   note: string
+  /**
+   * Conta de investimento do Finanças (o caixa da corretora) de onde o dinheiro
+   * da compra sai e para onde o da venda/provento entra. `null` só em operação
+   * antiga ainda não ligada — ela não mexe em saldo nenhum.
+   */
+  accountId: string | null
 }
 
 /** Ativo com cotação de mercado. Contratos de renda fixa vivem em `FixedIncomeContract`. */
@@ -141,7 +147,6 @@ export interface Asset {
   name: string
   assetClass: AssetClass
   currency: Currency
-  broker: string
   /** `''` em ativos cadastrados antes desta coluna existir. */
   objective: Objective | ''
   /** `''` em ativos cadastrados antes desta coluna existir — ver `EXCHANGES`. */

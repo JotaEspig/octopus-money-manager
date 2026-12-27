@@ -17,7 +17,7 @@ export default function AccountsPage() {
   const archived = (data?.accounts ?? []).filter((a) => archivedIds.has(a.id))
 
   const overview = useMemo(
-    () => (data ? accountOverview(data.accounts, archivedIds, data.transactions, data.today) : null),
+    () => (data ? accountOverview(data.accounts, archivedIds, data.transactions, data.today, data.fx) : null),
     [data, archivedIds],
   )
   const used = useMemo(() => {
@@ -71,7 +71,17 @@ export default function AccountsPage() {
                   <li key={r.account.id} className="flex items-center justify-between gap-3 px-5 py-3 text-sm">
                     <span className="min-w-0 truncate font-medium">{r.account.name.trim()}</span>
                     <span className="flex items-center gap-3">
-                      <Money cents={r.balanceCents} tone="auto" className="font-semibold" />
+                      {r.account.currency && r.account.currency !== 'BRL' ? (
+                        // Conta em moeda estrangeira: o saldo nela e quanto vale em reais hoje.
+                        <span className="flex flex-col items-end leading-tight">
+                          <Money cents={r.balanceCents} currency={r.account.currency} tone="auto" className="font-semibold" />
+                          <span className="text-xs text-ink-muted">
+                            ≈ <Money cents={r.balanceBrlCents} className="text-ink-muted" signed />
+                          </span>
+                        </span>
+                      ) : (
+                        <Money cents={r.balanceCents} tone="auto" className="font-semibold" />
+                      )}
                       <EditButton onClick={() => setDialog({ type: 'account', accountId: r.account.id })} />
                     </span>
                   </li>
